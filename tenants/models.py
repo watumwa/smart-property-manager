@@ -20,6 +20,14 @@ class Tenancy(TimeStampedModel):
     STATUS = [("ACTIVE", "Active"), ("ENDED", "Ended"), ("PENDING", "Pending")]
     tenant = models.ForeignKey(Tenant, on_delete=models.PROTECT, related_name="tenancies")
     unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="tenancies")
+    payment_reference = models.CharField(
+        max_length=32,
+        unique=True,
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="Stable reference tenants include with rent payments.",
+    )
     # Some legacy registers omit tenancy commencement dates. Keep these records
     # pending until the real date is confirmed; never invent a start date.
     start_date = models.DateField(null=True, blank=True)
@@ -35,3 +43,13 @@ class Tenancy(TimeStampedModel):
 
     def __str__(self):
         return f"{self.tenant} - {self.unit}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.payment_reference:
+            reference = f"SPM-{self.pk:06d}"
+            type(self).objects.filter(
+                pk=self.pk,
+                payment_reference__isnull=True,
+            ).update(payment_reference=reference)
+            self.payment_reference = reference

@@ -1,23 +1,117 @@
 {% extends "base.html" %}
 {% block title %}Payments · Smart Property Manager{% endblock %}
 {% block content %}
-<div class="mb-4">
-  <div class="spm-eyebrow">Accounts</div>
-  <h1 class="spm-page-title">Bank payments</h1>
-  <p class="spm-subtitle">Review payment entries and their verification status.</p>
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+  <div>
+    <div class="spm-eyebrow">Collections</div>
+    <h1 class="spm-page-title">Rent payments</h1>
+    <p class="spm-subtitle">Import bank receipts, match tenants and post verified rent.</p>
+  </div>
 </div>
-<div class="alert alert-info border-0 rounded-3 small mb-4"><i class="bi bi-shield-check me-2"></i>Only verify payments after matching them to genuine bank-originated transaction records. A tenant screenshot alone is not proof of receipt.</div>
-<section class="spm-card overflow-hidden">
-  <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Payment records</h2><p class="small text-secondary mb-0">Payment verification and allocation workflow</p></div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="spm-card spm-stat">
+      <div class="spm-stat-label">Verified collections</div>
+      <div class="spm-stat-value fs-3">UGX {{ verified_total|floatformat:0 }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="spm-card spm-stat">
+      <div class="spm-stat-label">Awaiting verification</div>
+      <div class="spm-stat-value">{{ pending_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="spm-card spm-stat">
+      <div class="spm-stat-label">Unmatched bank receipts</div>
+      <div class="spm-stat-value">{{ unmatched_count }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-info border-0 rounded-3 small mb-4">
+  <i class="bi bi-shield-check me-2"></i>Payments can only be posted after matching an official bank transaction. A tenant screenshot is not proof of receipt.
+</div>
+
+{% if can_manage %}
+<section class="spm-card p-3 p-lg-4 mb-4">
+  <div class="row align-items-start g-4">
+    <div class="col-lg-5">
+      <div class="spm-eyebrow">Statement import</div>
+      <h2 class="h5 fw-bold mt-1">Upload incoming transactions</h2>
+      <p class="small text-secondary">Use the normalized Equity Bank CSV format. Exact tenancy references in the narrative are matched automatically but still require manager verification.</p>
+      <form method="post" enctype="multipart/form-data" action="{% url 'import-statement' %}">
+        {% csrf_token %}
+        <label class="form-label small fw-semibold" for="{{ statement_form.statement_file.id_for_label }}">{{ statement_form.statement_file.label }}</label>
+        {{ statement_form.statement_file }}
+        <div class="form-text">{{ statement_form.statement_file.help_text }}</div>
+        <button class="btn btn-primary mt-3"><i class="bi bi-upload me-2"></i>Import statement</button>
+      </form>
+    </div>
+    <div class="col-lg-7">
+      <div class="rounded-3 bg-light p-3 small">
+        <div class="fw-semibold mb-2">Required CSV columns</div>
+        <code>reference,transaction_date,amount,narrative</code>
+        <div class="text-secondary mt-2">Dates must use ISO format, for example <code>2026-12-18T09:30:00+03:00</code>. Amounts must be incoming positive values.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="spm-card overflow-hidden mb-4">
+  <div class="p-3 p-lg-4 border-bottom">
+    <h2 class="h5 fw-bold mb-1">Unmatched bank receipts</h2>
+    <p class="small text-secondary mb-0">Assign only after confirming the payer and tenancy.</p>
+  </div>
   <div class="table-responsive">
     <table class="table spm-table mb-0">
-      <thead><tr><th>Bank reference</th><th>Tenant</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+      <thead><tr><th>Date</th><th>Bank reference</th><th>Narrative</th><th>Amount</th><th>Match tenancy</th></tr></thead>
+      <tbody>
+        {% for tx in unmatched_transactions %}
+        <tr>
+          <td>{{ tx.transaction_date|date:"d M Y, H:i" }}</td>
+          <td class="fw-semibold">{{ tx.bank_reference }}</td>
+          <td class="small text-secondary">{{ tx.narrative|default:"—" }}</td>
+          <td class="fw-semibold">UGX {{ tx.amount|floatformat:0 }}</td>
+          <td style="min-width:320px">
+            <form method="post" action="{% url 'match-bank-transaction' tx.pk %}" class="d-flex gap-2 align-items-center">
+              {% csrf_token %}
+              <select name="tenancy" required aria-label="Select tenancy">
+                <option value="">Select tenant and unit</option>
+                {% for tenancy in matchable_tenancies %}
+                <option value="{{ tenancy.pk }}">{{ tenancy.payment_reference }} · {{ tenancy.tenant.full_name }} · {{ tenancy.unit.property.name }}/{{ tenancy.unit.unit_number }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-sm btn-outline-primary text-nowrap">Match</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-secondary py-4">No unmatched incoming transactions.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="spm-card overflow-hidden">
+  <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Payment records</h2><p class="small text-secondary mb-0">Matched bank transactions and their posting status.</p></div>
+  <div class="table-responsive">
+    <table class="table spm-table mb-0">
+      <thead><tr><th>Bank reference</th><th>Tenant / unit</th><th>Amount</th><th>Allocated</th><th>Unallocated</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>
         {% for p in payments %}
         <tr>
           <td class="fw-semibold">{{ p.bank_reference }}</td>
-          <td>{{ p.tenant }}</td>
+          <td>
+            <span class="fw-semibold">{{ p.tenancy.tenant }}</span>
+            <div class="small text-secondary">{{ p.tenancy.payment_reference }} · {{ p.tenancy.unit.property.name }}/{{ p.tenancy.unit.unit_number }}</div>
+          </td>
           <td class="fw-semibold">UGX {{ p.amount|floatformat:0 }}</td>
+          <td>UGX {{ p.allocated_amount|floatformat:0 }}</td>
+          <td>UGX {{ p.unallocated_amount|floatformat:0 }}</td>
           <td>
             {% if p.status == "VERIFIED" %}<span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Verified</span>
             {% elif p.status == "PENDING" %}<span class="badge rounded-pill text-bg-warning-subtle text-warning-emphasis">Pending</span>
@@ -25,13 +119,15 @@
             {% else %}<span class="badge rounded-pill text-bg-secondary-subtle text-secondary-emphasis">{{ p.get_status_display }}</span>{% endif %}
           </td>
           <td>
-            {% if p.status == "PENDING" %}
+            {% if p.status == "PENDING" and can_manage %}
             <form method="post" action="{% url 'verify-payment' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-success"><i class="bi bi-check2-circle me-1"></i>Verify & allocate</button></form>
+            {% elif p.status == "VERIFIED" %}
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'payment-receipt' p.pk %}"><i class="bi bi-receipt me-1"></i>Receipt</a>
             {% else %}<span class="text-secondary small">No action</span>{% endif %}
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="5" class="text-center text-secondary py-5"><i class="bi bi-wallet2 fs-3 d-block mb-2"></i>No payments recorded yet.</td></tr>
+        <tr><td colspan="7" class="text-center text-secondary py-5"><i class="bi bi-wallet2 fs-3 d-block mb-2"></i>No matched payments recorded yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

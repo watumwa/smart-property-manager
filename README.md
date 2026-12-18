@@ -1,20 +1,22 @@
 # Smart Property Manager (SPM)
 
-Django/PostgreSQL foundation for managing one landlord's portfolio of up to 10 properties and 10–30 units. Currency: UGX. Bank workflow: Equity Bank Uganda statement import/reconciliation initially; direct API integration is a later bank-approved phase.
+Django foundation for managing one landlord's portfolio of up to 10 properties and 10–30 units. Local development uses SQLite; production can use PostgreSQL. Currency: UGX. Bank workflow: Equity Bank Uganda statement import/reconciliation initially; direct API integration is a later bank-approved phase.
 
 ## Included in this foundation
 - Manager/staff profile model and Django authentication.
 - One landlord linked to multiple properties; units and staff-property assignments.
 - Tenant and tenancy records, with rent amount, deposit, due day and agreement upload.
 - Monthly rent charge model with partial-payment allocations and status calculation.
-- Payment records, bank transaction records and manager verification/oldest-charge allocation service.
+- Tenancy-specific payment references, normalized bank statement import, matching and manager verification.
+- Oldest-charge allocation with partial payments and automatic use of verified advance credit.
 - Management fee, utility bill, maintenance request, expense and audit-log models.
 - Responsive starter pages for dashboard, properties, tenants, rent register and payment verification.
 - Management command to generate monthly rent charges.
 
 ## 1. Requirements
 - Python 3.11 or newer
-- PostgreSQL 14 or newer
+- SQLite (included with Python) for local development
+- PostgreSQL 14 or newer for production
 - Redis (for scheduled jobs in the next implementation stage)
 
 ## 2. Local setup (Windows PowerShell)
@@ -24,9 +26,9 @@ py -m venv .venv
 pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
-Edit `.env` with a strong secret key and your PostgreSQL credentials. Create the database and user in PostgreSQL, then:
+Edit `.env` with a strong secret key. The default `DB_ENGINE=sqlite` creates the local `db.sqlite3` file automatically. Then run:
 ```powershell
-python manage.py makemigrations accounts properties tenants rent payments operations
+python manage.py makemigrations
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
@@ -39,15 +41,27 @@ python manage.py generate_rent
 ```
 The command creates charges for active tenancies for the current month and is safe to rerun because each tenancy/month pair is unique.
 
-## 4. Payment verification
-Create a pending Payment record only after a bank transaction is found or imported. A manager can verify it in the Payments screen. The service allocates the verified amount to the tenant's oldest outstanding rent charges. Any excess remains unallocated and must be handled as tenant credit/refund through a controlled workflow before production.
+## 4. Rent collection and verification
+Each tenancy receives a stable payment reference such as `SPM-000123`. The tenant must include this code when paying the landlord's bank account.
 
-**Important:** the included verify button is a prototype manager action, not a substitute for a bank API or bank statement match. Restrict access to trusted managers and only verify after checking the original bank record.
+Managers use the Payments screen to upload a normalized incoming-transactions CSV. An exact tenancy reference in the narrative creates a pending match automatically. Transactions without one remain in the unmatched queue until a manager identifies the correct active tenancy. A payment cannot be verified without its matched bank transaction, and allocation is restricted to rent charges belonging to that tenancy.
 
-## 5. Equity Bank integration
-The bank CSV format must be obtained from Equity Bank and mapped to the normalized fields used by `payments.services.import_equity_statement_row`: `reference`, `transaction_date` (ISO format), `amount`, `narrative`. Do not assume a generic CSV is an official bank confirmation. Direct API/webhook integration requires written bank approval, credentials, callback verification, idempotency and security review.
+After verification, the system allocates the payment to the tenancy's oldest outstanding charges. Partial payments remain partially allocated. Excess money remains visible as unallocated tenant credit and is automatically applied when a later monthly charge is generated. Verified payments have printable receipts.
+
+**Important:** do not use a tenant screenshot as proof of payment. The imported official bank record is the evidence used by this workflow.
+
+## 5. Equity Bank statement format
+The upload currently accepts a UTF-8 CSV with these normalized headers:
+
+```csv
+reference,transaction_date,amount,narrative
+EQ-00001,2026-12-18T09:30:00+03:00,300000,Rent SPM-000123
+```
+
+The bank's official export format must still be obtained and mapped to these normalized fields. The importer is atomic, rejects conflicting duplicate references and accepts positive incoming amounts only. Direct API/webhook integration requires written bank approval, credentials, callback verification, idempotency and security review.
 
 ## 6. Production deployment checklist
+- Set `DB_ENGINE=postgresql` and configure `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` and `DB_PORT`.
 - Use a supported Ubuntu LTS VPS, PostgreSQL and Redis on private network interfaces.
 - Set `DEBUG=False`, a unique long `SECRET_KEY`, strict `ALLOWED_HOSTS`, HTTPS and `CSRF_TRUSTED_ORIGINS`.
 - Use Nginx + Gunicorn; run Celery workers and Celery Beat as supervised services.
@@ -61,9 +75,9 @@ The bank CSV format must be obtained from Equity Bank and mapped to the normaliz
 1. Add database-level protection against overlapping active tenancies for a unit.
 2. Extend property-level filtering to every new staff-facing endpoint and add automated permission tests.
 3. Implement notification templates, SMS provider adapter, deduplication and delivery logs.
-4. Implement bank CSV upload UI, statement parser, transaction matching and immutable reconciliation audit.
-5. Add double-entry accounting journal and controlled landlord remittance workflow.
-6. Add approval thresholds, management fee invoicing/payment tracking and landlord statements.
-7. Add tests for allocation, duplicate bank references, partial payments, month boundaries, permissions and reversals.
+4. Map the official Equity Bank export to the normalized importer and add statement-import batch reports.
+5. Add controlled rejection, reversal and refund workflows without deleting financial records.
+6. Add double-entry accounting journal and controlled landlord remittance workflow.
+7. Add approval thresholds, management fee invoicing/payment tracking and landlord statements.
 
 This is a development starter, not a production-ready financial platform. Review and harden it before processing real money or personal data.

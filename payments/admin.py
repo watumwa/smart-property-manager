@@ -1,7 +1,79 @@
 from django.contrib import admin
-from .models import Payment,PaymentAllocation,BankTransaction
+from .models import BankTransaction, Payment, PaymentAllocation
+
+
 @admin.register(Payment)
-class PaymentAdmin(admin.ModelAdmin): list_display=("bank_reference","tenant","amount","status","payment_date"); list_filter=("status","method")
-admin.site.register(PaymentAllocation)
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = (
+        "bank_reference",
+        "tenancy",
+        "amount",
+        "status",
+        "payment_date",
+    )
+    list_filter = ("status", "method")
+    readonly_fields = (
+        "tenancy",
+        "amount",
+        "method",
+        "bank_reference",
+        "payment_date",
+        "status",
+        "verified_at",
+        "verified_by",
+        "source_note",
+        "created_at",
+        "updated_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PaymentAllocation)
+class PaymentAllocationAdmin(admin.ModelAdmin):
+    list_display = ("payment", "rent_charge", "allocated_amount")
+    readonly_fields = (
+        "payment",
+        "rent_charge",
+        "allocated_amount",
+        "created_at",
+        "updated_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(BankTransaction)
-class BankTransactionAdmin(admin.ModelAdmin): list_display=("bank_reference","transaction_date","amount","reconciliation_status","matched_payment")
+class BankTransactionAdmin(admin.ModelAdmin):
+    list_display = (
+        "bank_reference",
+        "transaction_date",
+        "amount",
+        "reconciliation_status",
+        "matched_payment",
+    )
+    readonly_fields = (
+        "bank_name",
+        "bank_reference",
+        "transaction_date",
+        "amount",
+        "narrative",
+        "matched_payment",
+        "reconciliation_status",
+        "created_at",
+        "updated_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

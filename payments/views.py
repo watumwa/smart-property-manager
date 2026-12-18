@@ -1,19 +1,174 @@
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render,redirect,get_object_or_404
+from decimal import Decimal
+
 from django.contrib import messages
-from core.access import is_manager,visible_properties
-from .models import Payment
-from .services import verify_and_allocate
+from django.contrib.auth.decorators import login_required
+from django.db.models import Sum
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from core.access import is_manager, visible_properties
+from tenants.models import Tenancy
+
+from .forms import StatementUploadForm, TransactionMatchForm
+from .models import BankTransaction, Payment
+from .services import import_equity_statement, match_transaction, verify_and_allocate
+
+
 @login_required
 def payment_list(request):
-    payments=Payment.objects.select_related("tenant").filter(tenant__tenancies__unit__property__in=visible_properties(request.user)).distinct().order_by("-created_at")
-    return render(request,"rent/payments.html",{"payments":payments})
+    allowed_properties = visible_properties(request.user)
+    payments = (
+        Payment.objects.select_related(
+            "tenancy__tenant",
+            "tenancy__unit__property",
+            "bank_transaction",
+        )
+        .filter(tenancy__unit__property__in=allowed_properties)
+        .order_by("-created_at")
+    )
+    verified_total = payments.filter(status="VERIFIED").aggregate(
+        total=Sum("amount")
+    )["total"] or Decimal("0.00")
+
+    can_manage = is_manager(request.user)
+    unmatched_transactions = BankTransaction.objects.none()
+    matchable_tenancies = Tenancy.objects.none()
+    if can_manage:
+        unmatched_transactions = BankTransaction.objects.filter(
+            reconciliation_status="UNMATCHED",
+            matched_payment__isnull=True,
+        ).order_by("transaction_date", "id")
+        matchable_tenancies = (
+            Tenancy.objects.filter(
+                status="ACTIVE",
+                payment_reference__isnull=False,
+                unit__property__in=allowed_properties,
+            )
+            .select_related("tenant", "unit__property")
+            .order_by("unit__property__name", "unit__unit_number")
+        )
+
+    return render(
+        request,
+        "rent/payments.html",
+        {
+            "payments": payments,
+            "verified_total": verified_total,
+            "pending_count": payments.filter(status="PENDING").count(),
+            "unmatched_transactions": unmatched_transactions,
+            "unmatched_count": unmatched_transactions.count(),
+            "matchable_tenancies": matchable_tenancies,
+            "statement_form": StatementUploadForm(),
+            "can_manage": can_manage,
+        },
+    )
+
+
 @login_required
-def verify_payment(request,pk):
-    if request.method!="POST": return redirect("payment-list")
-    payment=get_object_or_404(Payment,pk=pk,tenant__tenancies__unit__property__in=visible_properties(request.user))
+@require_POST
+def import_statement(request):
     if not is_manager(request.user):
-        messages.error(request,"Only a manager can verify payments."); return redirect("payment-list")
-    try: verify_and_allocate(payment,request.user); messages.success(request,"Payment verified and allocated.")
-    except ValueError as exc: messages.error(request,str(exc))
+        messages.error(request, "Only a manager can import bank statements.")
+        return redirect("payment-list")
+
+    form = StatementUploadForm(request.POST, request.FILES)
+    if not form.is_valid():
+        messages.error(
+            request,
+            " ".join(
+                error
+                for errors in form.errors.values()
+                for error in errors
+            ),
+        )
+        return redirect("payment-list")
+
+    try:
+        result = import_equity_statement(
+            form.cleaned_data["statement_file"],
+            user=request.user,
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            (
+                f"Statement processed: {result['created']} new, "
+                f"{result['auto_matched']} automatically matched, "
+                f"{result['duplicates']} duplicate."
+            ),
+        )
     return redirect("payment-list")
+
+
+@login_required
+@require_POST
+def match_bank_transaction(request, pk):
+    if not is_manager(request.user):
+        messages.error(request, "Only a manager can match bank transactions.")
+        return redirect("payment-list")
+
+    bank_transaction = get_object_or_404(
+        BankTransaction,
+        pk=pk,
+        reconciliation_status="UNMATCHED",
+        matched_payment__isnull=True,
+    )
+    form = TransactionMatchForm(
+        request.POST,
+        properties=visible_properties(request.user),
+    )
+    if not form.is_valid():
+        messages.error(request, "Select a valid active tenancy.")
+        return redirect("payment-list")
+
+    try:
+        payment = match_transaction(
+            bank_transaction,
+            form.cleaned_data["tenancy"],
+            user=request.user,
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            f"Transaction matched to {payment.tenancy}. Verify it to post the rent.",
+        )
+    return redirect("payment-list")
+
+
+@login_required
+@require_POST
+def verify_payment(request, pk):
+    payment = get_object_or_404(
+        Payment,
+        pk=pk,
+        tenancy__unit__property__in=visible_properties(request.user),
+    )
+    if not is_manager(request.user):
+        messages.error(request, "Only a manager can verify payments.")
+        return redirect("payment-list")
+    try:
+        verify_and_allocate(payment, request.user)
+        messages.success(request, "Payment verified and allocated.")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect("payment-list")
+
+
+@login_required
+def payment_receipt(request, pk):
+    payment = get_object_or_404(
+        Payment.objects.select_related(
+            "tenancy__tenant",
+            "tenancy__unit__property",
+            "verified_by",
+            "bank_transaction",
+        ).prefetch_related("allocations__rent_charge"),
+        pk=pk,
+        status="VERIFIED",
+        tenancy__unit__property__in=visible_properties(request.user),
+    )
+    return render(request, "rent/payment_receipt.html", {"payment": payment})

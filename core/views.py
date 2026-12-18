@@ -5,6 +5,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from payments.models import Payment
+from core.access import visible_properties
 from properties.models import Property, Unit
 from rent.models import RentCharge
 from tenants.models import Tenant
@@ -13,7 +14,10 @@ from tenants.models import Tenant
 @login_required
 def dashboard(request):
     today = timezone.localdate()
-    charges = RentCharge.objects.all()
+    allowed_properties = visible_properties(request.user)
+    charges = RentCharge.objects.filter(
+        tenancy__unit__property__in=allowed_properties
+    )
     outstanding = sum(
         (charge.balance for charge in charges if charge.balance > 0),
         Decimal("0.00"),
@@ -23,7 +27,10 @@ def dashboard(request):
     # No uncertain source record is silently treated as a verified tenancy.
     spreadsheet_review_flags = []
     review_units = (
-        Unit.objects.filter(notes__contains="REVIEW:")
+        Unit.objects.filter(
+            property__in=allowed_properties,
+            notes__contains="REVIEW:",
+        )
         .select_related("property")
         .prefetch_related("tenancies__tenant")
         .order_by("property__name", "unit_number")
@@ -40,13 +47,21 @@ def dashboard(request):
         })
 
     context = {
-        "property_count": Property.objects.count(),
-        "unit_count": Unit.objects.count(),
-        "occupied_count": Unit.objects.filter(status="OCCUPIED").count(),
-        "tenant_count": Tenant.objects.count(),
+        "property_count": allowed_properties.count(),
+        "unit_count": Unit.objects.filter(property__in=allowed_properties).count(),
+        "occupied_count": Unit.objects.filter(
+            property__in=allowed_properties,
+            status="OCCUPIED",
+        ).count(),
+        "tenant_count": Tenant.objects.filter(
+            tenancies__unit__property__in=allowed_properties
+        ).distinct().count(),
         "outstanding": outstanding,
         "overdue_count": charges.filter(due_date__lt=today).exclude(status="PAID").count(),
-        "recent_payments": Payment.objects.filter(status="VERIFIED").order_by("-verified_at")[:8],
+        "recent_payments": Payment.objects.filter(
+            status="VERIFIED",
+            tenancy__unit__property__in=allowed_properties,
+        ).select_related("tenancy__tenant").order_by("-verified_at")[:8],
         "spreadsheet_review_flags": spreadsheet_review_flags,
     }
     return render(request, "core/dashboard.html", context)

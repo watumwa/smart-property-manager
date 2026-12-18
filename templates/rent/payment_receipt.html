@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ payment.bank_reference }} · Smart Property Manager{% endblock %}
+{% block extra_head %}
+<style>
+  @media print {
+    .spm-sidebar, .spm-topbar, .receipt-actions { display:none !important; }
+    .spm-main { margin-left:0; }
+    .spm-content { padding:0; }
+    .spm-card { box-shadow:none; border-color:#ddd; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="receipt-actions d-flex justify-content-between align-items-center mb-4">
+  <a href="{% url 'payment-list' %}" class="btn btn-light border"><i class="bi bi-arrow-left me-2"></i>Payments</a>
+  <button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print receipt</button>
+</div>
+
+<section class="spm-card p-4 p-lg-5 mx-auto" style="max-width:850px">
+  <div class="d-flex flex-wrap justify-content-between gap-3 border-bottom pb-4 mb-4">
+    <div>
+      <div class="spm-eyebrow">Smart Property Manager</div>
+      <h1 class="h3 fw-bold mt-1 mb-1">Rent payment receipt</h1>
+      <div class="text-secondary">Receipt #{{ payment.pk|stringformat:"06d" }}</div>
+    </div>
+    <div class="text-lg-end">
+      <span class="badge rounded-pill text-bg-success-subtle text-success-emphasis mb-2">Verified bank payment</span>
+      <div class="small text-secondary">{{ payment.verified_at|date:"d F Y, H:i" }}</div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-md-6">
+      <div class="small text-secondary mb-1">Received from</div>
+      <div class="fw-bold fs-5">{{ payment.tenancy.tenant.full_name }}</div>
+      <div>{{ payment.tenancy.unit.property.name }}, Unit {{ payment.tenancy.unit.unit_number }}</div>
+      <div class="small text-secondary mt-1">Payment code: {{ payment.tenancy.payment_reference }}</div>
+    </div>
+    <div class="col-md-6 text-md-end">
+      <div class="small text-secondary mb-1">Amount received</div>
+      <div class="fw-bold fs-3">UGX {{ payment.amount|floatformat:0 }}</div>
+      <div class="small text-secondary">Bank reference: {{ payment.bank_reference }}</div>
+    </div>
+  </div>
+
+  <div class="table-responsive mb-4">
+    <table class="table spm-table">
+      <thead><tr><th>Billing month</th><th>Due date</th><th class="text-end">Allocated amount</th></tr></thead>
+      <tbody>
+        {% for allocation in payment.allocations.all %}
+        <tr>
+          <td>{{ allocation.rent_charge.billing_month|date:"F Y" }}</td>
+          <td>{{ allocation.rent_charge.due_date|date:"d M Y" }}</td>
+          <td class="text-end">UGX {{ allocation.allocated_amount|floatformat:0 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="text-center text-secondary">Held as unallocated tenant credit.</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><th colspan="2">Unallocated credit</th><th class="text-end">UGX {{ payment.unallocated_amount|floatformat:0 }}</th></tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="rounded-3 bg-light p-3 small text-secondary">
+    This receipt confirms a payment recorded from an official bank transaction. It does not alter the terms of the tenancy agreement.
+  </div>
+</section>
+{% endblock %}

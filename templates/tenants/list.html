@@ -20,7 +20,7 @@
   </div>
   <div class="table-responsive">
     <table class="table spm-table mb-0">
-      <thead><tr><th>Tenant</th><th>Contact</th><th>Email</th><th>Property / unit</th><th>Monthly rent</th><th>Tenancy</th></tr></thead>
+      <thead><tr><th>Tenant</th><th>Contact</th><th>Email</th><th>Property / unit</th><th>Payment code</th><th>Monthly rent</th><th>Tenancy</th></tr></thead>
       <tbody>
         {% for t in tenants %}
           {% for tenancy in t.tenancies.all %}
@@ -29,6 +29,7 @@
             <td>{{ t.phone|default:"—" }}</td>
             <td>{{ t.email|default:"—" }}</td>
             <td><span class="fw-semibold">{{ tenancy.unit.property.name }}</span><div class="small text-secondary">Unit {{ tenancy.unit.unit_number }}</div></td>
+            <td><code>{{ tenancy.payment_reference|default:"Pending" }}</code></td>
             <td>UGX {{ tenancy.monthly_rent|floatformat:0 }}</td>
             <td>
               {% if tenancy.status == "ACTIVE" %}<span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Active</span>
@@ -38,7 +39,7 @@
           </tr>
           {% endfor %}
         {% empty %}
-        <tr><td colspan="6" class="text-center text-secondary py-5"><i class="bi bi-people fs-3 d-block mb-2"></i>No tenants have been registered yet.</td></tr>
+        <tr><td colspan="7" class="text-center text-secondary py-5"><i class="bi bi-people fs-3 d-block mb-2"></i>No tenants have been registered yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

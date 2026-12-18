@@ -1,37 +1,330 @@
-from decimal import Decimal
+import csv
+import io
+import re
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
-from .models import Payment,PaymentAllocation,BankTransaction
+
+from operations.models import AuditLog
 from rent.models import RentCharge
+from tenants.models import Tenancy
+
+from .models import BankTransaction, Payment, PaymentAllocation
+
+
+REQUIRED_STATEMENT_COLUMNS = {
+    "reference",
+    "transaction_date",
+    "amount",
+    "narrative",
+}
+
+
+def _parse_transaction_date(value):
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("transaction_date must use ISO format") from exc
+    if timezone.is_naive(parsed):
+        parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
+    return parsed
+
+
+def _parse_amount(value):
+    try:
+        amount = Decimal(str(value).replace(",", "").strip())
+    except (InvalidOperation, AttributeError) as exc:
+        raise ValueError("amount must be a valid number") from exc
+    if amount <= 0:
+        raise ValueError("amount must be greater than zero")
+    return amount
+
+
+@transaction.atomic
+def import_equity_statement_row(row):
+    """Import one normalized incoming transaction without changing duplicates."""
+    reference = str(row.get("reference", "")).strip()
+    if not reference:
+        raise ValueError("reference is required")
+
+    transaction_date = _parse_transaction_date(row.get("transaction_date", ""))
+    amount = _parse_amount(row.get("amount", ""))
+    narrative = str(row.get("narrative", "")).strip()
+
+    existing = BankTransaction.objects.select_for_update().filter(
+        bank_reference=reference
+    ).first()
+    if existing:
+        same_transaction = (
+            existing.transaction_date == transaction_date
+            and existing.amount == amount
+            and existing.narrative == narrative
+        )
+        if not same_transaction:
+            raise ValueError(
+                f"Bank reference {reference} already exists with different details"
+            )
+        return existing, False
+
+    bank_transaction = BankTransaction(
+        bank_reference=reference,
+        transaction_date=transaction_date,
+        amount=amount,
+        narrative=narrative,
+    )
+    try:
+        bank_transaction.full_clean()
+    except ValidationError as exc:
+        raise ValueError("; ".join(exc.messages)) from exc
+    bank_transaction.save()
+    return bank_transaction, True
+
+
+def _reference_is_in_narrative(reference, narrative):
+    pattern = rf"(?<![A-Z0-9]){re.escape(reference.upper())}(?![A-Z0-9])"
+    return bool(re.search(pattern, narrative.upper()))
+
+
+def find_tenancy_from_narrative(narrative):
+    matches = [
+        tenancy
+        for tenancy in Tenancy.objects.filter(
+            status="ACTIVE",
+            payment_reference__isnull=False,
+        ).select_related("tenant", "unit__property")
+        if _reference_is_in_narrative(tenancy.payment_reference, narrative)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+@transaction.atomic
+def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
+    bank_transaction = BankTransaction.objects.select_for_update().get(
+        pk=bank_transaction.pk
+    )
+    tenancy = Tenancy.objects.select_related("tenant", "unit__property").get(
+        pk=tenancy.pk
+    )
+
+    if bank_transaction.matched_payment_id:
+        if bank_transaction.matched_payment.tenancy_id == tenancy.pk:
+            return bank_transaction.matched_payment
+        raise ValueError("This bank transaction is already matched")
+    if bank_transaction.reconciliation_status != "UNMATCHED":
+        raise ValueError("Only unmatched bank transactions can be matched")
+    if tenancy.status != "ACTIVE":
+        raise ValueError("Payments can only be matched to an active tenancy")
+
+    payment = Payment.objects.select_for_update().filter(
+        bank_reference=bank_transaction.bank_reference
+    ).first()
+    if payment:
+        if (
+            payment.tenancy_id != tenancy.pk
+            or payment.amount != bank_transaction.amount
+            or payment.status != "PENDING"
+        ):
+            raise ValueError(
+                "An incompatible payment already uses this bank reference"
+            )
+        if BankTransaction.objects.filter(matched_payment=payment).exclude(
+            pk=bank_transaction.pk
+        ).exists():
+            raise ValueError("This payment is already backed by another transaction")
+    else:
+        payment = Payment.objects.create(
+            tenancy=tenancy,
+            amount=bank_transaction.amount,
+            method="BANK_TRANSFER",
+            bank_reference=bank_transaction.bank_reference,
+            payment_date=bank_transaction.transaction_date,
+            source_note=(
+                "Matched automatically from exact tenancy payment reference"
+                if automatic
+                else "Matched by a manager from an imported bank transaction"
+            ),
+        )
+    bank_transaction.matched_payment = payment
+    bank_transaction.reconciliation_status = "MATCHED"
+    bank_transaction.save(
+        update_fields=["matched_payment", "reconciliation_status", "updated_at"]
+    )
+    AuditLog.objects.create(
+        user=user,
+        action="AUTO_MATCH_BANK_TRANSACTION" if automatic else "MATCH_BANK_TRANSACTION",
+        model_name="BankTransaction",
+        record_id=str(bank_transaction.pk),
+        details={
+            "bank_reference": bank_transaction.bank_reference,
+            "payment_id": payment.pk,
+            "tenancy_id": tenancy.pk,
+        },
+    )
+    return payment
+
+
+def auto_match_transaction(bank_transaction):
+    tenancy = find_tenancy_from_narrative(bank_transaction.narrative)
+    if not tenancy:
+        return None
+    return match_transaction(
+        bank_transaction,
+        tenancy,
+        user=None,
+        automatic=True,
+    )
+
+
+@transaction.atomic
+def import_equity_statement(uploaded_file, user=None):
+    try:
+        content = uploaded_file.read().decode("utf-8-sig")
+    except (AttributeError, UnicodeDecodeError) as exc:
+        raise ValueError("The statement must be a UTF-8 CSV file") from exc
+
+    reader = csv.DictReader(io.StringIO(content))
+    headers = {header.strip() for header in (reader.fieldnames or []) if header}
+    missing = REQUIRED_STATEMENT_COLUMNS - headers
+    if missing:
+        raise ValueError(
+            "Missing CSV column(s): " + ", ".join(sorted(missing))
+        )
+    reader.fieldnames = [header.strip() for header in reader.fieldnames]
+
+    created_count = 0
+    duplicate_count = 0
+    matched_count = 0
+    row_count = 0
+    for row_number, row in enumerate(reader, start=2):
+        if not any(str(value or "").strip() for value in row.values()):
+            continue
+        row_count += 1
+        try:
+            bank_transaction, was_created = import_equity_statement_row(row)
+            if was_created:
+                created_count += 1
+                if auto_match_transaction(bank_transaction):
+                    matched_count += 1
+            else:
+                duplicate_count += 1
+        except ValueError as exc:
+            raise ValueError(f"CSV row {row_number}: {exc}") from exc
+
+    if not row_count:
+        raise ValueError("The statement does not contain any transaction rows")
+
+    AuditLog.objects.create(
+        user=user,
+        action="IMPORT_BANK_STATEMENT",
+        model_name="BankTransaction",
+        details={
+            "rows": row_count,
+            "created": created_count,
+            "duplicates": duplicate_count,
+            "auto_matched": matched_count,
+        },
+    )
+    return {
+        "rows": row_count,
+        "created": created_count,
+        "duplicates": duplicate_count,
+        "auto_matched": matched_count,
+    }
+
+
+def _allocate_payment(payment, charges):
+    remaining = payment.unallocated_amount
+    for charge in charges:
+        outstanding = max(Decimal("0.00"), charge.amount - charge.amount_paid)
+        if outstanding <= 0:
+            continue
+        portion = min(remaining, outstanding)
+        if portion:
+            PaymentAllocation.objects.create(
+                payment=payment,
+                rent_charge=charge,
+                allocated_amount=portion,
+            )
+            remaining -= portion
+            charge.refresh_status()
+        if remaining <= 0:
+            break
+    return remaining
+
 
 @transaction.atomic
 def verify_and_allocate(payment, user):
-    payment=Payment.objects.select_for_update().get(pk=payment.pk)
-    if payment.status == "VERIFIED": return payment
-    if payment.status != "PENDING": raise ValueError("Only pending payments can be verified")
-    remaining=payment.amount
-    # Allocate oldest outstanding rent for this tenant first.
-    charges=RentCharge.objects.select_for_update().filter(tenancy__tenant=payment.tenant).exclude(status="PAID").order_by("due_date","id")
-    for charge in charges:
-        outstanding=max(Decimal("0.00"),charge.amount-charge.amount_paid)
-        if outstanding <= 0: continue
-        portion=min(remaining,outstanding)
-        if portion:
-            PaymentAllocation.objects.create(payment=payment,rent_charge=charge,allocated_amount=portion)
-            remaining-=portion
-            charge.refresh_status()
-        if remaining <= 0: break
-    payment.status="VERIFIED"
-    payment.verified_at=timezone.now()
-    payment.verified_by=user
-    payment.save(update_fields=["status","verified_at","verified_by","updated_at"])
+    payment = Payment.objects.select_for_update().select_related(
+        "tenancy__unit__property"
+    ).get(pk=payment.pk)
+    if payment.status == "VERIFIED":
+        return payment
+    if payment.status != "PENDING":
+        raise ValueError("Only pending payments can be verified")
+
+    try:
+        bank_transaction = BankTransaction.objects.select_for_update().get(
+            matched_payment=payment
+        )
+    except BankTransaction.DoesNotExist as exc:
+        raise ValueError(
+            "Payment cannot be verified without a matched bank transaction"
+        ) from exc
+    if bank_transaction.reconciliation_status != "MATCHED":
+        raise ValueError("The bank transaction is not awaiting verification")
+    if (
+        bank_transaction.bank_reference != payment.bank_reference
+        or bank_transaction.amount != payment.amount
+    ):
+        raise ValueError("Payment details do not agree with the bank transaction")
+
+    charges = (
+        RentCharge.objects.select_for_update()
+        .filter(tenancy=payment.tenancy)
+        .exclude(status="PAID")
+        .order_by("due_date", "id")
+    )
+    _allocate_payment(payment, charges)
+
+    payment.status = "VERIFIED"
+    payment.verified_at = timezone.now()
+    payment.verified_by = user
+    payment.save(update_fields=["status", "verified_at", "verified_by", "updated_at"])
+    bank_transaction.reconciliation_status = "RECONCILED"
+    bank_transaction.save(update_fields=["reconciliation_status", "updated_at"])
+    AuditLog.objects.create(
+        user=user,
+        action="VERIFY_PAYMENT",
+        model_name="Payment",
+        record_id=str(payment.pk),
+        details={
+            "bank_reference": payment.bank_reference,
+            "tenancy_id": payment.tenancy_id,
+            "amount": str(payment.amount),
+            "unallocated_amount": str(payment.unallocated_amount),
+        },
+    )
     return payment
 
-def import_equity_statement_row(row):
-    """Create an unmatched bank transaction from a normalized CSV row.
-    Expected keys: reference, transaction_date (ISO), amount, narrative.
-    Map the Equity Bank's actual CSV headers before using this function.
-    """
-    from datetime import datetime
-    tx_date=datetime.fromisoformat(row["transaction_date"])
-    return BankTransaction.objects.get_or_create(bank_reference=row["reference"],defaults={"transaction_date":tx_date,"amount":Decimal(row["amount"]),"narrative":row.get("narrative","")})
+
+@transaction.atomic
+def allocate_available_credit(tenancy):
+    charges = list(
+        RentCharge.objects.select_for_update()
+        .filter(tenancy=tenancy)
+        .exclude(status="PAID")
+        .order_by("due_date", "id")
+    )
+    if not charges:
+        return
+
+    payments = Payment.objects.select_for_update().filter(
+        tenancy=tenancy,
+        status="VERIFIED",
+    ).order_by("payment_date", "id")
+    for payment in payments:
+        if payment.unallocated_amount > 0:
+            _allocate_payment(payment, charges)

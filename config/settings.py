@@ -21,7 +21,28 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [{"BACKEND":"django.template.backends.django.DjangoTemplates", "DIRS":[BASE_DIR/"templates"], "APP_DIRS":True,
  "OPTIONS":{"context_processors":["django.template.context_processors.debug","django.template.context_processors.request","django.contrib.auth.context_processors.auth","django.contrib.messages.context_processors.messages"]}}]
 WSGI_APPLICATION = "config.wsgi.application"
-DATABASES = {"default": {"ENGINE":"django.db.backends.postgresql", "NAME":os.getenv("DB_NAME","smart_property_manager"), "USER":os.getenv("DB_USER","spm_user"), "PASSWORD":os.getenv("DB_PASSWORD","change-this-password"), "HOST":os.getenv("DB_HOST","127.0.0.1"), "PORT":os.getenv("DB_PORT","5432")}}
+DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").lower()
+
+if DB_ENGINE == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / os.getenv("SQLITE_NAME", "db.sqlite3"),
+        }
+    }
+elif DB_ENGINE in {"postgres", "postgresql"}:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("DB_NAME", "smart_property_manager"),
+            "USER": os.getenv("DB_USER", "spm_user"),
+            "PASSWORD": os.getenv("DB_PASSWORD", "change-this-password"),
+            "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+            "PORT": os.getenv("DB_PORT", "5432"),
+        }
+    }
+else:
+    raise ValueError("DB_ENGINE must be 'sqlite', 'postgres', or 'postgresql'.")
 AUTH_PASSWORD_VALIDATORS = [
  {"NAME":"django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
  {"NAME":"django.contrib.auth.password_validation.MinimumLengthValidator"},

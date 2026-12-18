@@ -151,7 +151,7 @@
         {% for p in recent_payments %}
         <tr>
           <td class="fw-semibold">{{ p.bank_reference }}</td>
-          <td>{{ p.tenant }}</td>
+          <td>{{ p.tenancy.tenant }}</td>
           <td class="fw-semibold">UGX {{ p.amount|floatformat:0 }}</td>
           <td>{{ p.verified_at|date:"d M Y, H:i" }}</td>
           <td><span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Verified</span></td>

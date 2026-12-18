@@ -21,6 +21,10 @@ def generate_monthly_charges(billing_month=None):
     for tenancy in active_tenancies:
         due=safe_due_date(billing_month.year,billing_month.month,tenancy.due_day)
         charge,was_created=RentCharge.objects.get_or_create(tenancy=tenancy,billing_month=billing_month,defaults={"amount":tenancy.monthly_rent,"due_date":due})
-        if was_created: created.append(charge)
+        if was_created:
+            created.append(charge)
+        # Apply any verified advance payment after the charge exists. The local
+        # import avoids a module cycle between rent and payment models.
+        from payments.services import allocate_available_credit
+        allocate_available_credit(tenancy)
     return created
-
