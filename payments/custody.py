@@ -146,7 +146,7 @@ class DepositForm(forms.Form):
 @login_required
 @require_POST
 def deposit(request, pk):
-    from .models import CashBankDeposit
+    from .models import CashBankDeposit, BankTransaction
     guard(request)
     if not is_manager(request.user):
         raise PermissionDenied
@@ -159,7 +159,11 @@ def deposit(request, pk):
             h = get_object_or_404(CashHandover.objects.select_for_update(), pk=pk, received_at__isnull=False)
             if h.counted is None or h.counted <= 0 or CashBankDeposit.objects.filter(handover=h).exists():
                 raise ValueError("No undeposited positive cash count is available.")
-            CashBankDeposit.objects.create(handover=h, reference=form.cleaned_data["reference"], amount=h.counted, submitted_by=request.user)
+            reference = form.cleaned_data["reference"]
+            bank = BankTransaction.objects.select_for_update().filter(bank_reference=reference).first()
+            if Payment.objects.filter(bank_reference=reference).exists() or (bank and (bank.matched_payment_id or bank.reconciliation_status != "UNMATCHED" or bank.amount != h.counted)):
+                raise ValueError("Bank reference conflicts with an existing transaction.")
+            CashBankDeposit.objects.create(handover=h, reference=reference, amount=h.counted, submitted_by=request.user)
     except (ValueError, IntegrityError):
         messages.error(request, "Deposit unavailable or reference already used.")
     else:

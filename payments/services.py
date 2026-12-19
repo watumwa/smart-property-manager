@@ -117,6 +117,9 @@ def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
         pk=tenancy.pk
     )
 
+    from .models import CashBankDeposit
+    if CashBankDeposit.objects.filter(reference=bank_transaction.bank_reference).exists():
+        raise ValueError("This bank reference is reserved for a cash deposit")
     if bank_transaction.matched_payment_id:
         if bank_transaction.matched_payment.tenancy_id == tenancy.pk:
             return bank_transaction.matched_payment
@@ -177,6 +180,9 @@ def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
 
 
 def auto_match_transaction(bank_transaction):
+    from .models import CashBankDeposit
+    if CashBankDeposit.objects.filter(reference=bank_transaction.bank_reference).exists():
+        return None
     tenancy = find_tenancy_from_narrative(bank_transaction.narrative)
     if not tenancy:
         return None
