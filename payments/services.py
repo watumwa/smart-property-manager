@@ -9,7 +9,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from operations.models import AuditLog
-from rent.models import RentCharge
+from rent.models import LateFeeAssessment, RentCharge
+from rent.services import reconcile_late_fees_for_charge
 from tenants.models import Tenancy
 
 from .models import BankTransaction, Payment, PaymentAllocation
@@ -235,24 +236,95 @@ def import_equity_statement(uploaded_file, user=None):
     }
 
 
-def _allocate_payment(payment, charges):
+@transaction.atomic
+def record_cash_payment(
+    tenancy,
+    amount,
+    payment_date,
+    user,
+    payer_name="",
+    source_note="",
+):
+    tenancy = Tenancy.objects.select_related("tenant", "unit__property").get(
+        pk=tenancy.pk
+    )
+    if tenancy.status != "ACTIVE":
+        raise ValueError("Cash can only be recorded for an active tenancy")
+    amount = _parse_amount(amount)
+    if not payment_date:
+        raise ValueError("Payment date is required")
+    if payment_date > timezone.now():
+        raise ValueError("Payment date cannot be in the future")
+
+    payment = Payment.objects.create(
+        tenancy=tenancy,
+        amount=amount,
+        method="CASH",
+        payment_date=payment_date,
+        payer_name=payer_name.strip() or tenancy.tenant.full_name,
+        recorded_by=user,
+        source_note=source_note.strip(),
+    )
+    payment.receipt_number = f"CASH-{payment.pk:08d}"
+    payment.save(update_fields=["receipt_number", "updated_at"])
+    AuditLog.objects.create(
+        user=user,
+        action="RECORD_CASH_PAYMENT",
+        model_name="Payment",
+        record_id=str(payment.pk),
+        details={
+            "receipt_number": payment.receipt_number,
+            "tenancy_id": tenancy.pk,
+            "amount": str(amount),
+            "payment_date": payment_date.isoformat(),
+        },
+    )
+    return payment
+
+
+def _allocate_payment(payment, targets, target_field):
     remaining = payment.unallocated_amount
-    for charge in charges:
-        outstanding = max(Decimal("0.00"), charge.amount - charge.amount_paid)
+    for target in targets:
+        outstanding = target.balance
         if outstanding <= 0:
             continue
         portion = min(remaining, outstanding)
         if portion:
             PaymentAllocation.objects.create(
                 payment=payment,
-                rent_charge=charge,
                 allocated_amount=portion,
+                **{target_field: target},
             )
             remaining -= portion
-            charge.refresh_status()
+            if target_field == "rent_charge":
+                target.refresh_status()
+            else:
+                target.rent_charge.refresh_status()
         if remaining <= 0:
             break
     return remaining
+
+
+def _allocate_to_outstanding_account(payment):
+    charges = list(
+        RentCharge.objects.select_for_update()
+        .filter(tenancy=payment.tenancy)
+        .order_by("due_date", "id")
+    )
+    _allocate_payment(payment, charges, "rent_charge")
+
+    # A bank payment may have been received before it was verified. Reconcile
+    # any later penalties using the provider/cash-receipt payment date.
+    for charge in charges:
+        reconcile_late_fees_for_charge(charge)
+
+    late_fees = list(
+        LateFeeAssessment.objects.select_for_update()
+        .select_related("rent_charge")
+        .filter(rent_charge__tenancy=payment.tenancy, status="ACTIVE")
+        .order_by("assessment_date", "id")
+    )
+    _allocate_payment(payment, late_fees, "late_fee")
 
 
 @transaction.atomic
@@ -265,43 +337,45 @@ def verify_and_allocate(payment, user):
     if payment.status != "PENDING":
         raise ValueError("Only pending payments can be verified")
 
-    try:
-        bank_transaction = BankTransaction.objects.select_for_update().get(
-            matched_payment=payment
-        )
-    except BankTransaction.DoesNotExist as exc:
-        raise ValueError(
-            "Payment cannot be verified without a matched bank transaction"
-        ) from exc
-    if bank_transaction.reconciliation_status != "MATCHED":
-        raise ValueError("The bank transaction is not awaiting verification")
-    if (
-        bank_transaction.bank_reference != payment.bank_reference
-        or bank_transaction.amount != payment.amount
-    ):
-        raise ValueError("Payment details do not agree with the bank transaction")
-
-    charges = (
-        RentCharge.objects.select_for_update()
-        .filter(tenancy=payment.tenancy)
-        .exclude(status="PAID")
-        .order_by("due_date", "id")
-    )
-    _allocate_payment(payment, charges)
+    bank_transaction = None
+    if payment.method == "CASH":
+        if not payment.receipt_number or not payment.recorded_by_id:
+            raise ValueError("Cash payment is missing its receipt or cashier record")
+        if not payment.payment_date:
+            raise ValueError("Cash payment is missing its received date")
+    else:
+        try:
+            bank_transaction = BankTransaction.objects.select_for_update().get(
+                matched_payment=payment
+            )
+        except BankTransaction.DoesNotExist as exc:
+            raise ValueError(
+                "Payment cannot be verified without a matched bank transaction"
+            ) from exc
+        if bank_transaction.reconciliation_status != "MATCHED":
+            raise ValueError("The bank transaction is not awaiting verification")
+        if (
+            bank_transaction.bank_reference != payment.bank_reference
+            or bank_transaction.amount != payment.amount
+        ):
+            raise ValueError("Payment details do not agree with the bank transaction")
 
     payment.status = "VERIFIED"
     payment.verified_at = timezone.now()
     payment.verified_by = user
     payment.save(update_fields=["status", "verified_at", "verified_by", "updated_at"])
-    bank_transaction.reconciliation_status = "RECONCILED"
-    bank_transaction.save(update_fields=["reconciliation_status", "updated_at"])
+    _allocate_to_outstanding_account(payment)
+    if bank_transaction:
+        bank_transaction.reconciliation_status = "RECONCILED"
+        bank_transaction.save(update_fields=["reconciliation_status", "updated_at"])
     AuditLog.objects.create(
         user=user,
         action="VERIFY_PAYMENT",
         model_name="Payment",
         record_id=str(payment.pk),
         details={
-            "bank_reference": payment.bank_reference,
+            "reference": payment.display_reference,
+            "method": payment.method,
             "tenancy_id": payment.tenancy_id,
             "amount": str(payment.amount),
             "unallocated_amount": str(payment.unallocated_amount),
@@ -312,19 +386,10 @@ def verify_and_allocate(payment, user):
 
 @transaction.atomic
 def allocate_available_credit(tenancy):
-    charges = list(
-        RentCharge.objects.select_for_update()
-        .filter(tenancy=tenancy)
-        .exclude(status="PAID")
-        .order_by("due_date", "id")
-    )
-    if not charges:
-        return
-
     payments = Payment.objects.select_for_update().filter(
         tenancy=tenancy,
         status="VERIFIED",
     ).order_by("payment_date", "id")
     for payment in payments:
         if payment.unallocated_amount > 0:
-            _allocate_payment(payment, charges)
+            _allocate_to_outstanding_account(payment)

@@ -102,14 +102,21 @@
         <span class="spm-stat-icon bg-primary-subtle text-primary"><i class="bi bi-cash-stack"></i></span>
       </div>
       <div class="row g-3">
-        <div class="col-sm-7">
+        <div class="col-sm-6 col-xl-5">
           <div class="rounded-3 bg-light p-3 h-100">
-            <div class="small text-secondary fw-semibold">Outstanding rent</div>
+            <div class="small text-secondary fw-semibold">Outstanding account</div>
             <div class="fs-3 fw-bold mt-2">UGX {{ outstanding|floatformat:0 }}</div>
-            <div class="small text-secondary mt-1">Current recorded balance</div>
+            <div class="small text-secondary mt-1">Rent and active penalties</div>
           </div>
         </div>
-        <div class="col-sm-5">
+        <div class="col-sm-6 col-xl-4">
+          <div class="rounded-3 bg-light p-3 h-100">
+            <div class="small text-secondary fw-semibold">Late fees outstanding</div>
+            <div class="fs-3 fw-bold mt-2">UGX {{ late_fee_outstanding|floatformat:0 }}</div>
+            <div class="small text-secondary mt-1">Active penalty balance</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
           <div class="rounded-3 bg-light p-3 h-100">
             <div class="small text-secondary fw-semibold">Overdue charges</div>
             <div class="fs-3 fw-bold mt-2">{{ overdue_count }}</div>
@@ -146,18 +153,19 @@
   </div>
   <div class="table-responsive">
     <table class="table spm-table mb-0">
-      <thead><tr><th>Bank reference</th><th>Tenant</th><th>Amount</th><th>Verified date</th><th>Status</th></tr></thead>
+      <thead><tr><th>Reference</th><th>Method</th><th>Tenant</th><th>Amount</th><th>Verified date</th><th>Status</th></tr></thead>
       <tbody>
         {% for p in recent_payments %}
         <tr>
-          <td class="fw-semibold">{{ p.bank_reference }}</td>
+          <td class="fw-semibold">{{ p.display_reference }}</td>
+          <td>{{ p.get_method_display }}</td>
           <td>{{ p.tenancy.tenant }}</td>
           <td class="fw-semibold">UGX {{ p.amount|floatformat:0 }}</td>
           <td>{{ p.verified_at|date:"d M Y, H:i" }}</td>
           <td><span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Verified</span></td>
         </tr>
         {% empty %}
-        <tr><td colspan="5" class="text-center text-secondary py-5"><i class="bi bi-receipt-cutoff fs-3 d-block mb-2"></i>No verified payments recorded yet.</td></tr>
+        <tr><td colspan="6" class="text-center text-secondary py-5"><i class="bi bi-receipt-cutoff fs-3 d-block mb-2"></i>No verified payments recorded yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

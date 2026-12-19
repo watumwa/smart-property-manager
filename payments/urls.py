@@ -3,6 +3,7 @@ from . import views
 
 urlpatterns = [
     path("", views.payment_list, name="payment-list"),
+    path("cash/record/", views.record_cash, name="record-cash-payment"),
     path("import/", views.import_statement, name="import-statement"),
     path(
         "transactions/<int:pk>/match/",

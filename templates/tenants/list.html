@@ -23,7 +23,7 @@
       <thead><tr><th>Tenant</th><th>Contact</th><th>Email</th><th>Property / unit</th><th>Payment code</th><th>Monthly rent</th><th>Tenancy</th></tr></thead>
       <tbody>
         {% for t in tenants %}
-          {% for tenancy in t.tenancies.all %}
+          {% for tenancy in t.visible_tenancies %}
           <tr>
             <td><div class="d-flex align-items-center gap-2"><span class="spm-user-dot">{{ t.full_name|slice:":1"|upper }}</span><span class="fw-semibold">{{ t.full_name }}</span></div></td>
             <td>{{ t.phone|default:"—" }}</td>
@@ -35,6 +35,7 @@
               {% if tenancy.status == "ACTIVE" %}<span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Active</span>
               {% elif tenancy.status == "PENDING" %}<span class="badge rounded-pill text-bg-warning-subtle text-warning-emphasis">Pending</span>
               {% else %}<span class="badge rounded-pill text-bg-secondary-subtle text-secondary-emphasis">{{ tenancy.get_status_display }}</span>{% endif %}
+              <a class="btn btn-sm btn-outline-secondary d-block mt-2" href="{% url 'tenancy-statement' tenancy.pk %}">Statement</a>
             </td>
           </tr>
           {% endfor %}

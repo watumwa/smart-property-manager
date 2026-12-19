@@ -10,6 +10,8 @@ class TenancyAdmin(admin.ModelAdmin):
         "monthly_rent",
         "start_date",
         "due_day",
+        "grace_days",
+        "daily_late_fee",
         "status",
     )
-    list_filter = ("status",)
+    list_filter = ("status", "penalties_enabled")

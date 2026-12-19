@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Tenant statement · Smart Property Manager{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+  <div>
+    <div class="spm-eyebrow">Tenant account</div>
+    <h1 class="spm-page-title">{{ tenancy.tenant.full_name }}</h1>
+    <p class="spm-subtitle">{{ tenancy.unit.property.name }} · Unit {{ tenancy.unit.unit_number }} · {{ tenancy.payment_reference }}</p>
+  </div>
+  <a class="btn btn-light border" href="{% url 'tenant-list' %}"><i class="bi bi-arrow-left me-2"></i>Tenants</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Rent charged</div><div class="spm-stat-value">UGX {{ rent_total|floatformat:0 }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Late fees</div><div class="spm-stat-value">UGX {{ late_fee_total|floatformat:0 }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Verified payments</div><div class="spm-stat-value">UGX {{ verified_total|floatformat:0 }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Outstanding</div><div class="spm-stat-value">UGX {{ outstanding_total|floatformat:0 }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Advance credit</div><div class="spm-stat-value">UGX {{ credit_total|floatformat:0 }}</div></div></div>
+</div>
+
+<section class="spm-card overflow-hidden mb-4">
+  <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Rent and penalties</h2><p class="small text-secondary mb-0">Each charge keeps the billing and penalty terms that applied when it was created.</p></div>
+  <div class="table-responsive">
+    <table class="table spm-table mb-0">
+      <thead><tr><th>Rental period</th><th>Due / grace</th><th>Rent</th><th>Rent paid</th><th>Late fees</th><th>Total balance</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for charge in charges %}
+        <tr>
+          <td>{{ charge.period_start|date:"d M Y" }} – {{ charge.period_end|date:"d M Y" }}</td>
+          <td>{{ charge.due_date|date:"d M Y" }}<div class="small text-secondary">Grace through {{ charge.grace_deadline|date:"d M Y" }}</div></td>
+          <td>UGX {{ charge.amount|floatformat:0 }}</td>
+          <td>UGX {{ charge.amount_paid|floatformat:0 }}</td>
+          <td>UGX {{ charge.late_fee_total|floatformat:0 }}<div class="small text-secondary">Balance UGX {{ charge.late_fee_balance|floatformat:0 }}</div></td>
+          <td class="fw-bold">UGX {{ charge.total_balance|floatformat:0 }}</td>
+          <td>{{ charge.get_status_display }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-secondary py-4">No rent charges yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="spm-card overflow-hidden">
+  <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Payments</h2><p class="small text-secondary mb-0">Cash and official bank receipts for this tenancy.</p></div>
+  <div class="table-responsive">
+    <table class="table spm-table mb-0">
+      <thead><tr><th>Date</th><th>Reference</th><th>Method</th><th>Amount</th><th>Allocated</th><th>Credit</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for payment in payments %}
+        <tr>
+          <td>{{ payment.payment_date|date:"d M Y, H:i" }}</td>
+          <td class="fw-semibold">{{ payment.display_reference }}</td>
+          <td>{{ payment.get_method_display }}</td>
+          <td>UGX {{ payment.amount|floatformat:0 }}</td>
+          <td>UGX {{ payment.allocated_amount|floatformat:0 }}</td>
+          <td>UGX {{ payment.unallocated_amount|floatformat:0 }}</td>
+          <td>{{ payment.get_status_display }}</td>
+          <td>{% if payment.status == "VERIFIED" %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'payment-receipt' payment.pk %}">Receipt</a>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-secondary py-4">No payments recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

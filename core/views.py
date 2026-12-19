@@ -15,11 +15,17 @@ from tenants.models import Tenant
 def dashboard(request):
     today = timezone.localdate()
     allowed_properties = visible_properties(request.user)
-    charges = RentCharge.objects.filter(
-        tenancy__unit__property__in=allowed_properties
+    charges = list(
+        RentCharge.objects.filter(
+            tenancy__unit__property__in=allowed_properties
+        ).prefetch_related("allocations", "late_fee_assessments__allocations")
     )
     outstanding = sum(
-        (charge.balance for charge in charges if charge.balance > 0),
+        (charge.total_balance for charge in charges if charge.total_balance > 0),
+        Decimal("0.00"),
+    )
+    late_fee_outstanding = sum(
+        (charge.late_fee_balance for charge in charges),
         Decimal("0.00"),
     )
 
@@ -57,7 +63,11 @@ def dashboard(request):
             tenancies__unit__property__in=allowed_properties
         ).distinct().count(),
         "outstanding": outstanding,
-        "overdue_count": charges.filter(due_date__lt=today).exclude(status="PAID").count(),
+        "late_fee_outstanding": late_fee_outstanding,
+        "overdue_count": sum(
+            charge.grace_deadline < today and charge.total_balance > 0
+            for charge in charges
+        ),
         "recent_payments": Payment.objects.filter(
             status="VERIFIED",
             tenancy__unit__property__in=allowed_properties,

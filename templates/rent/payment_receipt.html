@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Receipt {{ payment.bank_reference }} · Smart Property Manager{% endblock %}
+{% block title %}Receipt {{ payment.display_reference }} · Smart Property Manager{% endblock %}
 {% block extra_head %}
 <style>
   @media print {
@@ -24,7 +24,7 @@
       <div class="text-secondary">Receipt #{{ payment.pk|stringformat:"06d" }}</div>
     </div>
     <div class="text-lg-end">
-      <span class="badge rounded-pill text-bg-success-subtle text-success-emphasis mb-2">Verified bank payment</span>
+      <span class="badge rounded-pill text-bg-success-subtle text-success-emphasis mb-2">Verified {{ payment.get_method_display|lower }} payment</span>
       <div class="small text-secondary">{{ payment.verified_at|date:"d F Y, H:i" }}</div>
     </div>
   </div>
@@ -39,18 +39,24 @@
     <div class="col-md-6 text-md-end">
       <div class="small text-secondary mb-1">Amount received</div>
       <div class="fw-bold fs-3">UGX {{ payment.amount|floatformat:0 }}</div>
-      <div class="small text-secondary">Bank reference: {{ payment.bank_reference }}</div>
+      <div class="small text-secondary">Reference: {{ payment.display_reference }}</div>
+      {% if payment.payer_name %}<div class="small text-secondary">Payer: {{ payment.payer_name }}</div>{% endif %}
     </div>
   </div>
 
   <div class="table-responsive mb-4">
     <table class="table spm-table">
-      <thead><tr><th>Billing month</th><th>Due date</th><th class="text-end">Allocated amount</th></tr></thead>
+      <thead><tr><th>Allocation</th><th>Date</th><th class="text-end">Allocated amount</th></tr></thead>
       <tbody>
         {% for allocation in payment.allocations.all %}
         <tr>
-          <td>{{ allocation.rent_charge.billing_month|date:"F Y" }}</td>
+          {% if allocation.rent_charge_id %}
+          <td>Rent: {{ allocation.rent_charge.period_start|date:"d M Y" }} – {{ allocation.rent_charge.period_end|date:"d M Y" }}</td>
           <td>{{ allocation.rent_charge.due_date|date:"d M Y" }}</td>
+          {% else %}
+          <td>Daily late fee</td>
+          <td>{{ allocation.late_fee.assessment_date|date:"d M Y" }}</td>
+          {% endif %}
           <td class="text-end">UGX {{ allocation.allocated_amount|floatformat:0 }}</td>
         </tr>
         {% empty %}
@@ -64,7 +70,7 @@
   </div>
 
   <div class="rounded-3 bg-light p-3 small text-secondary">
-    This receipt confirms a payment recorded from an official bank transaction. It does not alter the terms of the tenancy agreement.
+    {% if payment.method == "CASH" %}This receipt confirms cash recorded by {{ payment.recorded_by|default:"an authorized cashier" }} and verified by {{ payment.verified_by }}.{% else %}This receipt confirms a payment matched to an official bank transaction.{% endif %} It does not alter the terms of the tenancy agreement.
   </div>
 </section>
 {% endblock %}

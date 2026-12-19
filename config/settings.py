@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+
+from celery.schedules import crontab
 from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -63,3 +65,17 @@ SESSION_COOKIE_HTTPONLY=True
 CSRF_COOKIE_HTTPONLY=True
 SECURE_CONTENT_TYPE_NOSNIFF=True
 X_FRAME_OPTIONS="DENY"
+
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0")
+CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
+CELERY_BEAT_SCHEDULE = {
+    "generate-current-rent-each-day": {
+        "task": "rent.tasks.generate_current_month_rent",
+        "schedule": crontab(hour=0, minute=5),
+    },
+    "assess-daily-late-fees": {
+        "task": "rent.tasks.assess_current_late_fees",
+        "schedule": crontab(hour=0, minute=15),
+    },
+}

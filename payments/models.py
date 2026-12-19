@@ -1,11 +1,12 @@
 from decimal import Decimal
 
-from django.db import models
 from django.core.validators import MinValueValidator
+from django.db import models
+from django.db.models import Q
 
 from core.models import TimeStampedModel
+from rent.models import LateFeeAssessment, RentCharge
 from tenants.models import Tenancy
-from rent.models import RentCharge
 
 
 class Payment(TimeStampedModel):
@@ -16,9 +17,11 @@ class Payment(TimeStampedModel):
         ("REVERSED", "Reversed"),
     ]
     METHOD = [
+        ("CASH", "Cash"),
         ("BANK_TRANSFER", "Bank transfer"),
         ("MANUAL_BANK", "Manual bank reconciliation"),
     ]
+
     tenancy = models.ForeignKey(
         Tenancy,
         on_delete=models.PROTECT,
@@ -34,20 +37,44 @@ class Payment(TimeStampedModel):
         choices=METHOD,
         default="BANK_TRANSFER",
     )
-    bank_reference = models.CharField(max_length=120, unique=True)
+    bank_reference = models.CharField(
+        max_length=120,
+        unique=True,
+        null=True,
+        blank=True,
+    )
+    receipt_number = models.CharField(
+        max_length=40,
+        unique=True,
+        null=True,
+        blank=True,
+    )
+    payer_name = models.CharField(max_length=160, blank=True)
     payment_date = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS, default="PENDING")
+    recorded_by = models.ForeignKey(
+        "auth.User",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="recorded_payments",
+    )
     verified_at = models.DateTimeField(null=True, blank=True)
     verified_by = models.ForeignKey(
         "auth.User",
         null=True,
         blank=True,
         on_delete=models.PROTECT,
+        related_name="verified_payments",
     )
     source_note = models.CharField(max_length=255, blank=True)
 
     def __str__(self):
-        return f"{self.bank_reference} - {self.amount}"
+        return f"{self.display_reference} - {self.amount}"
+
+    @property
+    def display_reference(self):
+        return self.receipt_number or self.bank_reference or f"Payment {self.pk}"
 
     @property
     def allocated_amount(self):
@@ -69,6 +96,15 @@ class PaymentAllocation(TimeStampedModel):
     )
     rent_charge = models.ForeignKey(
         RentCharge,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="allocations",
+    )
+    late_fee = models.ForeignKey(
+        LateFeeAssessment,
+        null=True,
+        blank=True,
         on_delete=models.PROTECT,
         related_name="allocations",
     )
@@ -80,11 +116,30 @@ class PaymentAllocation(TimeStampedModel):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(rent_charge__isnull=False, late_fee__isnull=True)
+                    | Q(rent_charge__isnull=True, late_fee__isnull=False)
+                ),
+                name="allocation_has_exactly_one_target",
+            ),
             models.UniqueConstraint(
                 fields=["payment", "rent_charge"],
-                name="unique_payment_charge_allocation",
-            )
+                condition=Q(rent_charge__isnull=False),
+                name="unique_payment_rent_allocation",
+            ),
+            models.UniqueConstraint(
+                fields=["payment", "late_fee"],
+                condition=Q(late_fee__isnull=False),
+                name="unique_payment_late_fee_allocation",
+            ),
         ]
+
+    @property
+    def target_label(self):
+        if self.rent_charge_id:
+            return f"Rent {self.rent_charge.period_start:%d %b %Y}"
+        return f"Late fee {self.late_fee.assessment_date:%d %b %Y}"
 
 
 class BankTransaction(TimeStampedModel):

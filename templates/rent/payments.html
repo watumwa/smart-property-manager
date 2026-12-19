@@ -5,7 +5,7 @@
   <div>
     <div class="spm-eyebrow">Collections</div>
     <h1 class="spm-page-title">Rent payments</h1>
-    <p class="spm-subtitle">Import bank receipts, match tenants and post verified rent.</p>
+    <p class="spm-subtitle">Record cash, reconcile bank receipts and allocate verified tenant payments.</p>
   </div>
 </div>
 
@@ -31,8 +31,23 @@
 </div>
 
 <div class="alert alert-info border-0 rounded-3 small mb-4">
-  <i class="bi bi-shield-check me-2"></i>Payments can only be posted after matching an official bank transaction. A tenant screenshot is not proof of receipt.
+  <i class="bi bi-shield-check me-2"></i>Bank payments require an official bank transaction. Cash payments require a numbered cashier record and manager verification. A tenant screenshot is not proof of receipt.
 </div>
+
+<section class="spm-card p-3 p-lg-4 mb-4">
+  <div class="spm-eyebrow">Cash collection</div>
+  <h2 class="h5 fw-bold mt-1">Record cash received</h2>
+  <p class="small text-secondary">The system creates a unique receipt number. A manager must verify the record before it is allocated to rent and penalties.</p>
+  <form method="post" action="{% url 'record-cash-payment' %}" class="row g-3">
+    {% csrf_token %}
+    <div class="col-lg-6"><label class="form-label small fw-semibold">Tenancy</label>{{ cash_form.tenancy }}</div>
+    <div class="col-sm-6 col-lg-3"><label class="form-label small fw-semibold">{{ cash_form.amount.label }}</label>{{ cash_form.amount }}</div>
+    <div class="col-sm-6 col-lg-3"><label class="form-label small fw-semibold">{{ cash_form.payment_date.label }}</label>{{ cash_form.payment_date }}</div>
+    <div class="col-md-5"><label class="form-label small fw-semibold">Payer name</label>{{ cash_form.payer_name }}</div>
+    <div class="col-md-5"><label class="form-label small fw-semibold">{{ cash_form.source_note.label }}</label>{{ cash_form.source_note }}</div>
+    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100"><i class="bi bi-cash me-2"></i>Record</button></div>
+  </form>
+</section>
 
 {% if can_manage %}
 <section class="spm-card p-3 p-lg-4 mb-4">
@@ -97,14 +112,14 @@
 {% endif %}
 
 <section class="spm-card overflow-hidden">
-  <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Payment records</h2><p class="small text-secondary mb-0">Matched bank transactions and their posting status.</p></div>
+  <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Payment records</h2><p class="small text-secondary mb-0">Cash receipts and matched bank transactions with their posting status.</p></div>
   <div class="table-responsive">
     <table class="table spm-table mb-0">
-      <thead><tr><th>Bank reference</th><th>Tenant / unit</th><th>Amount</th><th>Allocated</th><th>Unallocated</th><th>Status</th><th>Action</th></tr></thead>
+      <thead><tr><th>Reference / method</th><th>Tenant / unit</th><th>Amount</th><th>Allocated</th><th>Unallocated</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>
         {% for p in payments %}
         <tr>
-          <td class="fw-semibold">{{ p.bank_reference }}</td>
+          <td class="fw-semibold">{{ p.display_reference }}<div class="small text-secondary">{{ p.get_method_display }}</div></td>
           <td>
             <span class="fw-semibold">{{ p.tenancy.tenant }}</span>
             <div class="small text-secondary">{{ p.tenancy.payment_reference }} · {{ p.tenancy.unit.property.name }}/{{ p.tenancy.unit.unit_number }}</div>

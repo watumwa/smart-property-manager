@@ -5,10 +5,12 @@ Django foundation for managing one landlord's portfolio of up to 10 properties a
 ## Included in this foundation
 - Manager/staff profile model and Django authentication.
 - One landlord linked to multiple properties; units and staff-property assignments.
-- Tenant and tenancy records, with rent amount, deposit, due day and agreement upload.
-- Monthly rent charge model with partial-payment allocations and status calculation.
+- Tenant and tenancy records, with move-in date, monthly billing day, grace period, daily late fee, optional penalty cap and agreement upload.
+- Anniversary-based monthly rent periods, including safe billing for move-ins on the 29th, 30th or 31st.
+- Idempotent daily late-fee assessments with policy snapshots and audit records.
 - Tenancy-specific payment references, normalized bank statement import, matching and manager verification.
-- Oldest-charge allocation with partial payments and automatic use of verified advance credit.
+- Cash collection with unique receipt numbers and manager verification.
+- Rent-first allocation with partial payments, late-fee allocation and automatic use of verified advance credit.
 - Management fee, utility bill, maintenance request, expense and audit-log models.
 - Responsive starter pages for dashboard, properties, tenants, rent register and payment verification.
 - Management command to generate monthly rent charges.
@@ -17,7 +19,7 @@ Django foundation for managing one landlord's portfolio of up to 10 properties a
 - Python 3.11 or newer
 - SQLite (included with Python) for local development
 - PostgreSQL 14 or newer for production
-- Redis (for scheduled jobs in the next implementation stage)
+- Redis (for the Celery worker and daily billing/penalty scheduler)
 
 ## 2. Local setup (Windows PowerShell)
 ```powershell
@@ -35,18 +37,37 @@ python manage.py runserver
 ```
 Open http://127.0.0.1:8000/ and sign in. Create the landlord first in `/admin/`, then add properties, units, tenants and tenancies.
 
-## 3. Generate monthly rent charges
+## 3. Rent billing and daily penalties
+
+When a tenancy is created, enter its move-in date and leave the monthly billing day blank to use the move-in day. A 31 January anchor safely bills on 28/29 February and returns to the 31st when the month supports it.
+
+Each rent charge stores a snapshot of the grace period, daily late fee and optional cap. Later changes to a tenancy therefore apply only to future charges. A three-day grace period on rent due 12 February allows payment through 15 February; the first daily penalty is assessed on 16 February.
+
+The following commands are idempotent and safe to rerun:
+
 ```powershell
 python manage.py generate_rent
+python manage.py assess_penalties
 ```
-The command creates charges for active tenancies for the current month and is safe to rerun because each tenancy/month pair is unique.
 
-## 4. Rent collection and verification
+For automatic operation, run the Celery worker and Celery Beat with Redis available:
+
+```powershell
+celery -A config worker -l info
+celery -A config beat -l info
+```
+
+The scheduler checks for a current-month charge daily at 00:05 and assesses late fees at 00:15 in `TIME_ZONE`. Database uniqueness prevents the same tenancy/month charge or the same charge/day penalty from being posted twice.
+
+## 4. Cash and bank collection
+
+Staff can record cash from the Payments screen. The system creates a unique `CASH-00000001` receipt number and leaves the payment pending until a manager verifies it. Cash records retain the cashier, payer, received time and notes. A final printable receipt is available after verification.
+
 Each tenancy receives a stable payment reference such as `SPM-000123`. The tenant must include this code when paying the landlord's bank account.
 
 Managers use the Payments screen to upload a normalized incoming-transactions CSV. An exact tenancy reference in the narrative creates a pending match automatically. Transactions without one remain in the unmatched queue until a manager identifies the correct active tenancy. A payment cannot be verified without its matched bank transaction, and allocation is restricted to rent charges belonging to that tenancy.
 
-After verification, the system allocates the payment to the tenancy's oldest outstanding charges. Partial payments remain partially allocated. Excess money remains visible as unallocated tenant credit and is automatically applied when a later monthly charge is generated. Verified payments have printable receipts.
+After verification, the system allocates the payment to the tenancy's oldest rent principal first and then to active late fees. Partial payments remain partially allocated. Excess money remains visible as unallocated tenant credit and is automatically applied when a later monthly charge is generated. The provider transaction time or cash-received time is used when reconciling penalties, rather than the later manager-verification time.
 
 **Important:** do not use a tenant screenshot as proof of payment. The imported official bank record is the evidence used by this workflow.
 
@@ -58,7 +79,7 @@ reference,transaction_date,amount,narrative
 EQ-00001,2026-12-18T09:30:00+03:00,300000,Rent SPM-000123
 ```
 
-The bank's official export format must still be obtained and mapped to these normalized fields. The importer is atomic, rejects conflicting duplicate references and accepts positive incoming amounts only. Direct API/webhook integration requires written bank approval, credentials, callback verification, idempotency and security review.
+The bank's official export format must still be obtained and mapped to these normalized fields. The importer is atomic, rejects conflicting duplicate references and accepts positive incoming amounts only. This repository does not yet contain a live mobile-money/card checkout. Direct bank, mobile-money or gateway integration requires an approved provider, merchant credentials, verified callbacks, idempotency and security review.
 
 ## 6. Production deployment checklist
 - Set `DB_ENGINE=postgresql` and configure `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` and `DB_PORT`.

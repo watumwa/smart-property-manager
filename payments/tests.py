@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -8,16 +8,18 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import StaffProfile
-from payments.models import BankTransaction, Payment
+from payments.models import BankTransaction, Payment, PaymentAllocation
 from payments.services import (
     allocate_available_credit,
     import_equity_statement,
     import_equity_statement_row,
     match_transaction,
+    record_cash_payment,
     verify_and_allocate,
 )
 from properties.models import Landlord, Property, PropertyAssignment, Unit
-from rent.models import RentCharge
+from rent.models import LateFeeAssessment, RentCharge
+from rent.services import assess_late_fees
 from tenants.models import Tenant, Tenancy
 
 
@@ -82,8 +84,9 @@ class PaymentWorkflowTests(TestCase):
         payment = match_transaction(bank_transaction, tenancy, self.manager)
         return bank_transaction, payment
 
-    def test_bank_reference_is_required_and_unique(self):
+    def test_bank_reference_stays_unique_but_cash_can_use_receipt_number(self):
         self.assertTrue(Payment._meta.get_field("bank_reference").unique)
+        self.assertTrue(Payment._meta.get_field("bank_reference").null)
 
     def test_tenancy_gets_stable_payment_reference(self):
         self.assertEqual(
@@ -285,3 +288,133 @@ class PaymentWorkflowTests(TestCase):
         response = self.client.get(reverse("payment-receipt", args=[payment.pk]))
 
         self.assertEqual(response.status_code, 404)
+
+    def test_cash_is_recorded_with_unique_receipt_then_verified(self):
+        charge = self.create_charge(
+            self.tenancy_one,
+            Decimal("100.00"),
+            date(2026, 1, 1),
+        )
+        payment = record_cash_payment(
+            tenancy=self.tenancy_one,
+            amount="100.00",
+            payment_date=timezone.now(),
+            payer_name="Alice Tenant",
+            source_note="Paid at the office",
+            user=self.manager,
+        )
+
+        self.assertEqual(payment.status, "PENDING")
+        self.assertEqual(payment.method, "CASH")
+        self.assertEqual(payment.receipt_number, f"CASH-{payment.pk:08d}")
+        self.assertIsNone(payment.bank_reference)
+
+        verify_and_allocate(payment, self.manager)
+        payment.refresh_from_db()
+        charge.refresh_from_db()
+        self.assertEqual(payment.status, "VERIFIED")
+        self.assertEqual(charge.balance, Decimal("0.00"))
+        self.client.force_login(self.manager)
+        receipt = self.client.get(reverse("payment-receipt", args=[payment.pk]))
+        self.assertEqual(receipt.status_code, 200)
+        self.assertContains(receipt, payment.receipt_number)
+        self.assertContains(receipt, "Verified cash payment")
+
+    def test_cash_allocation_clears_rent_before_late_fee(self):
+        charge = self.create_charge(
+            self.tenancy_one,
+            Decimal("100.00"),
+            date(2026, 1, 1),
+        )
+        late_fee = LateFeeAssessment.objects.create(
+            rent_charge=charge,
+            assessment_date=date(2026, 1, 6),
+            amount=Decimal("10.00"),
+        )
+        payment = record_cash_payment(
+            tenancy=self.tenancy_one,
+            amount="100.00",
+            payment_date=timezone.now(),
+            user=self.manager,
+        )
+
+        verify_and_allocate(payment, self.manager)
+
+        self.assertEqual(charge.balance, Decimal("0.00"))
+        self.assertEqual(late_fee.balance, Decimal("10.00"))
+        allocation = PaymentAllocation.objects.get(payment=payment)
+        self.assertEqual(allocation.rent_charge, charge)
+        self.assertIsNone(allocation.late_fee)
+
+    def test_earlier_bank_payment_reverses_only_later_penalties(self):
+        charge = RentCharge.objects.create(
+            tenancy=self.tenancy_one,
+            billing_month=date(2026, 1, 1),
+            amount=Decimal("100.00"),
+            due_date=date(2026, 1, 5),
+            grace_days_snapshot=0,
+            penalties_enabled_snapshot=True,
+            daily_late_fee_snapshot=Decimal("10.00"),
+        )
+        assess_late_fees(date(2026, 1, 10))
+        transaction_date = timezone.make_aware(datetime(2026, 1, 7, 9, 0))
+        bank_transaction = BankTransaction.objects.create(
+            bank_reference="DELAYED-BANK-1",
+            transaction_date=transaction_date,
+            amount=Decimal("100.00"),
+            narrative=f"Rent {self.tenancy_one.payment_reference}",
+        )
+        payment = match_transaction(bank_transaction, self.tenancy_one, self.manager)
+
+        verify_and_allocate(payment, self.manager)
+
+        active_dates = list(
+            charge.late_fee_assessments.filter(status="ACTIVE").values_list(
+                "assessment_date", flat=True
+            )
+        )
+        reversed_dates = list(
+            charge.late_fee_assessments.filter(status="REVERSED").values_list(
+                "assessment_date", flat=True
+            )
+        )
+        self.assertEqual(active_dates, [date(2026, 1, 6), date(2026, 1, 7)])
+        self.assertEqual(
+            reversed_dates,
+            [date(2026, 1, 8), date(2026, 1, 9), date(2026, 1, 10)],
+        )
+
+    def test_staff_cannot_record_cash_for_an_unassigned_property(self):
+        staff = User.objects.create_user("cashier", password="password")
+        StaffProfile.objects.create(user=staff, role="STAFF")
+        PropertyAssignment.objects.create(property=self.property_one, staff=staff)
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            reverse("record-cash-payment"),
+            {
+                "tenancy": self.tenancy_two.pk,
+                "amount": "200.00",
+                "payment_date": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+            },
+        )
+
+        self.assertRedirects(response, reverse("payment-list"))
+        self.assertFalse(Payment.objects.filter(method="CASH").exists())
+
+    def test_tenant_statement_is_property_scoped(self):
+        staff = User.objects.create_user("statement-staff", password="password")
+        StaffProfile.objects.create(user=staff, role="STAFF")
+        PropertyAssignment.objects.create(property=self.property_one, staff=staff)
+        self.client.force_login(staff)
+
+        visible = self.client.get(
+            reverse("tenancy-statement", args=[self.tenancy_one.pk])
+        )
+        hidden = self.client.get(
+            reverse("tenancy-statement", args=[self.tenancy_two.pk])
+        )
+
+        self.assertEqual(visible.status_code, 200)
+        self.assertContains(visible, self.tenancy_one.payment_reference)
+        self.assertEqual(hidden.status_code, 404)

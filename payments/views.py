@@ -9,9 +9,14 @@ from django.views.decorators.http import require_POST
 from core.access import is_manager, visible_properties
 from tenants.models import Tenancy
 
-from .forms import StatementUploadForm, TransactionMatchForm
+from .forms import CashPaymentForm, StatementUploadForm, TransactionMatchForm
 from .models import BankTransaction, Payment
-from .services import import_equity_statement, match_transaction, verify_and_allocate
+from .services import (
+    import_equity_statement,
+    match_transaction,
+    record_cash_payment,
+    verify_and_allocate,
+)
 
 
 @login_required
@@ -59,9 +64,41 @@ def payment_list(request):
             "unmatched_count": unmatched_transactions.count(),
             "matchable_tenancies": matchable_tenancies,
             "statement_form": StatementUploadForm(),
+            "cash_form": CashPaymentForm(properties=allowed_properties),
             "can_manage": can_manage,
         },
     )
+
+
+@login_required
+@require_POST
+def record_cash(request):
+    allowed_properties = visible_properties(request.user)
+    form = CashPaymentForm(request.POST, properties=allowed_properties)
+    if not form.is_valid():
+        messages.error(
+            request,
+            " ".join(error for errors in form.errors.values() for error in errors),
+        )
+        return redirect("payment-list")
+
+    try:
+        payment = record_cash_payment(
+            tenancy=form.cleaned_data["tenancy"],
+            amount=form.cleaned_data["amount"],
+            payment_date=form.cleaned_data["payment_date"],
+            payer_name=form.cleaned_data["payer_name"],
+            source_note=form.cleaned_data["source_note"],
+            user=request.user,
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            f"Cash receipt {payment.receipt_number} recorded and awaiting verification.",
+        )
+    return redirect("payment-list")
 
 
 @login_required
@@ -165,8 +202,12 @@ def payment_receipt(request, pk):
             "tenancy__tenant",
             "tenancy__unit__property",
             "verified_by",
+            "recorded_by",
             "bank_transaction",
-        ).prefetch_related("allocations__rent_charge"),
+        ).prefetch_related(
+            "allocations__rent_charge",
+            "allocations__late_fee",
+        ),
         pk=pk,
         status="VERIFIED",
         tenancy__unit__property__in=visible_properties(request.user),

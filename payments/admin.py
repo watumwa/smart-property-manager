@@ -5,9 +5,10 @@ from .models import BankTransaction, Payment, PaymentAllocation
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
     list_display = (
-        "bank_reference",
+        "display_reference",
         "tenancy",
         "amount",
+        "method",
         "status",
         "payment_date",
     )
@@ -17,8 +18,11 @@ class PaymentAdmin(admin.ModelAdmin):
         "amount",
         "method",
         "bank_reference",
+        "receipt_number",
+        "payer_name",
         "payment_date",
         "status",
+        "recorded_by",
         "verified_at",
         "verified_by",
         "source_note",
@@ -35,10 +39,11 @@ class PaymentAdmin(admin.ModelAdmin):
 
 @admin.register(PaymentAllocation)
 class PaymentAllocationAdmin(admin.ModelAdmin):
-    list_display = ("payment", "rent_charge", "allocated_amount")
+    list_display = ("payment", "rent_charge", "late_fee", "allocated_amount")
     readonly_fields = (
         "payment",
         "rent_charge",
+        "late_fee",
         "allocated_amount",
         "created_at",
         "updated_at",
