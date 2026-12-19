@@ -1,0 +1,55 @@
+<dialog id="entry-panel" aria-labelledby="panel-title">
+  <div class="d-flex justify-content-between align-items-center">
+    <div class="spm-eyebrow">New record</div>
+    <button type="button" class="btn-close" aria-label="Close form"></button>
+  </div>
+  <div class="spm-content p-0 mt-3" id="panel-body"></div>
+  <div class="alert alert-warning mt-3" hidden id="discard">
+    <p>Discard your unsaved entries?</p>
+    <button type="button" class="btn btn-light border">Keep editing</button>
+    <button type="button" class="btn btn-danger">Discard</button>
+  </div>
+</dialog>
+<script>
+(()=>{
+ const panel=document.getElementById('entry-panel');
+ if(!panel.showModal || !window.fetch) return;
+ const body=document.getElementById('panel-body'),discard=document.getElementById('discard');
+ let changed=false,loading=false;
+ const close=()=>{
+   if(!changed){panel.close();return}
+   discard.hidden=false;
+   discard.querySelector('button').focus();
+ };
+ panel.querySelector('.btn-close').onclick=close;
+ panel.addEventListener('cancel',event=>{event.preventDefault();close()});
+ panel.addEventListener('close',()=>{body.replaceChildren();discard.hidden=true;changed=false});
+ panel.addEventListener('input',()=>{changed=true;discard.hidden=true});
+ discard.firstElementChild.nextElementSibling.onclick=()=>{discard.hidden=true;panel.querySelector('form button').focus()};
+ discard.lastElementChild.onclick=()=>panel.close();
+ for(const link of document.querySelectorAll('a[data-entry]')){
+   link.addEventListener('click',async event=>{
+     if(event.ctrlKey||event.shiftKey||event.altKey||event.metaKey)return;
+     event.preventDefault();
+     if(loading)return;
+     loading=true;
+     link.setAttribute('aria-busy','true');
+     try{
+       const response=await fetch(link.href,{cache:'no-store',mode:'same-origin'});
+       if(!response.ok||response.redirected)throw Error();
+       const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+       const content=doc.querySelector('main [data-entry-body]');
+       const form=content.querySelector('form');
+       form.action=link.href;
+       content.querySelector('h1').id='panel-title';
+       body.replaceChildren(content);
+       body.querySelector('form a').addEventListener('click',e=>{e.preventDefault();close()});
+       body.dispatchEvent(new Event('entryloaded'));
+       panel.showModal();
+       form.querySelector('input:not([type=hidden]),select,textarea')?.focus();
+     }catch{location.assign(link.href)}
+     finally{loading=false;link.removeAttribute('aria-busy')}
+   });
+ }
+})();
+</script>

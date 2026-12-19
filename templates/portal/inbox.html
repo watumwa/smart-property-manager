@@ -12,6 +12,6 @@
 <h2 class="h5">Maintenance requests</h2>
 {% for r in repairs %}<section class="spm-card p-4 mb-3"><div class="small text-secondary">#{{ r.pk }} · {{ r.created_at|date:"d M Y" }} · {{ r.get_priority_display }} priority</div>
 <h2 class="h5 mt-2">{{ r.unit }} · {{ r.reported_by }}</h2><p>{{ r.description }}</p>
-{{ r.get_status_display }} · <a href="/operations/maintenance/">Manage maintenance</a></section>
+{{ r.get_status_display }} · <a href="/operations/maintenance/?q=%23{{ r.pk }}#record-{{ r.pk }}">Manage request</a></section>
 {% empty %}<div class="spm-card p-4">No tenant requests for your properties.</div>{% endfor %}{% endif %}
 {% endblock %}

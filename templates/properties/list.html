@@ -8,8 +8,8 @@
     <p class="spm-subtitle">Manage your buildings, rental units and occupancy information.</p>
   </div>
   <div class="d-flex gap-2">
-    {% if can_manage %}<a class="btn btn-outline-primary" href="new/"><i class="bi bi-building-add me-2"></i>Add property</a>{% endif %}
-    <a class="btn btn-primary" href="units/new/"><i class="bi bi-plus-lg me-2"></i>Add unit</a>
+    {% if can_manage %}<a class="btn btn-outline-primary" data-entry href="new/"><i class="bi bi-building-add me-2"></i>Add property</a>{% endif %}
+    <a class="btn btn-primary" data-entry href="units/new/"><i class="bi bi-plus-lg me-2"></i>Add unit</a>
   </div>
 </div>
 
@@ -27,7 +27,7 @@
     </div>
     <div class="text-secondary small"><i class="bi bi-door-closed me-1"></i>{{ p.units.count }} registered units{% if can_manage %}<div class="mt-2"><a class="btn btn-sm btn-light border" href="{% url 'property-edit' p.pk %}">Edit property</a> {% if not p.units.count %}<a class="btn btn-sm btn-outline-danger" href="{% url 'property-delete' p.pk %}">Delete</a>{% endif %}</div>{% endif %}</div>
   </div>
-  <div class="table-responsive">
+  <div data-records class="table-responsive">
     <table class="table spm-table mb-0">
       <thead><tr><th>Unit number</th><th>Monthly rent</th><th>Occupancy status</th><th>Notes / review</th><th>Actions</th></tr></thead>
       <tbody>
@@ -57,7 +57,9 @@
   <span class="spm-stat-icon bg-primary-subtle text-primary mx-auto mb-3" style="width:54px;height:54px"><i class="bi bi-buildings fs-4"></i></span>
   <h2 class="h5 fw-bold">{% if q %}No matching properties{% else %}No properties registered yet{% endif %}</h2>
   <p class="text-secondary mb-3">Add a property to start building your rental portfolio.</p>
-  {% if can_manage %}<a href="new/" class="btn btn-primary">Add your first property</a>{% endif %}
+  {% if can_manage %}<a data-entry href="new/" class="btn btn-primary">Add your first property</a>{% endif %}
 </div>
 {% endfor %}
 {% endblock %}
+
+{% block panel %}{% include 'core/drawer.html' %}{% endblock %}

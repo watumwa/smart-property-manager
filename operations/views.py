@@ -109,6 +109,8 @@ def register(request, kind):
         else:
             qs = qs.select_related("assigned_to")
             search |= Q(description__icontains=query) | Q(reported_by__icontains=query)
+    if query.startswith("#") and len(query) <= 19 and query[1:].isdecimal():
+        search = Q(pk=int(query[1:]))
     if query:
         qs = qs.filter(search)
     page = Paginator(qs.order_by("-updated_at", "-pk"), 20).get_page(

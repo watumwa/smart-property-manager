@@ -9,11 +9,11 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>
     :root {
-      --spm-ink: #142D50;
-      --spm-muted: #758198;
-      --spm-primary: #204b82;
-      --spm-sidebar: #142D50;
-      --spm-page: #f4f6fb;
+      --spm-ink: #10243E;
+      --spm-muted: #596982;
+      --spm-primary: #1D4E89;
+      --spm-sidebar: #10243E;
+      --spm-page: #F5F7FA;
       --spm-border: #e8ecf3;
     }
     body { background: var(--spm-page); color: var(--spm-ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -21,7 +21,7 @@
     .place-items-center { place-items: center; }
     .spm-sidebar { overflow-y:auto; width: 250px; background: var(--spm-sidebar); color: #fff; min-height: 100vh; position: fixed; inset: 0 auto 0 0; z-index: 1030; padding: 24px 16px; }
     .spm-brand { display:flex; align-items:center; gap:12px; color:#fff; text-decoration:none; font-weight:700; font-size:1.03rem; padding: 0 10px 28px; }
-    .spm-brand-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#204b82; color:white; font-size:1.15rem; }
+    .spm-brand-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#1D4E89; color:white; font-size:1.15rem; }
     .spm-nav-label { color:#8290a9; text-transform:uppercase; letter-spacing:.11em; font-size:.67rem; font-weight:700; padding: 12px 12px 8px; }
     .spm-nav-link { display:flex; align-items:center; gap:12px; color:#c3ccda; text-decoration:none; padding:11px 12px; margin:3px 0; border-radius:10px; font-size:.92rem; transition:.15s ease; }
     .spm-nav-link i { font-size:1.08rem; width:20px; text-align:center; }
@@ -42,7 +42,7 @@
     .spm-table th { color:#77839a; text-transform:uppercase; letter-spacing:.06em; font-size:.69rem; font-weight:700; border-bottom-color:var(--spm-border); white-space:nowrap; }
     .spm-table td { padding-top:14px; padding-bottom:14px; vertical-align:middle; border-bottom-color:#f0f2f7; }
     .spm-table tr:last-child td { border-bottom:0; }
-    .spm-user-dot { width:34px; height:34px; display:grid; place-items:center; border-radius:50%; background:#edf1ff; color:#204b82; font-weight:700; }
+    .spm-user-dot { width:34px; height:34px; display:grid; place-items:center; border-radius:50%; background:#edf1ff; color:#1D4E89; font-weight:700; }
     .spm-content form input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
     .spm-content form select, .spm-content form textarea { display:block; width:100%; padding:.68rem .8rem; border:1px solid #dfe5ef; border-radius:9px; background:#fff; color:var(--spm-ink); }
     .spm-content form input:focus, .spm-content form select:focus, .spm-content form textarea:focus { outline:0; border-color:#8199ee; box-shadow:0 0 0 .2rem rgba(49,87,213,.12); }
@@ -75,11 +75,14 @@
     @media(max-width:640px){.spm-mobile-brand strong,.spm-topbar .spm-user-dot{display:none}.spm-content .d-flex{flex-wrap:wrap}.spm-content .d-flex input{min-width:0;max-width:100%}.spm-topbar .dropdown{margin-right:auto;margin-left:10px}.spm-content .spm-card{padding-inline:12px!important}.spm-content input,.spm-content select{font-size:16px}}
     @media print{.spm-sidebar,header,.no-print,form,.btn{display:none!important}.spm-main{margin:0!important}.table-responsive{overflow:visible}}
   </style>
+  {% include 'core/design.html' %}
   {% block extra_head %}{% endblock %}
 </head>
 <body>
 <div class="spm-shell">
-  <aside class="spm-sidebar">
+  <a href="#content" class="visually-hidden-focusable skip-link">Skip to content</a>
+  <aside class="spm-sidebar offcanvas-lg offcanvas-start" id="navigation" tabindex="-1" aria-label="Main navigation">
+    <button class="btn-close btn-close-white d-lg-none align-self-end" data-bs-dismiss="offcanvas" data-bs-target="#navigation" aria-label="Close navigation"></button>
     <a class="spm-brand" href="/">
       <span class="spm-brand-mark"><i class="bi bi-buildings"></i></span>
       <span>Smart Property<br><span class="fw-normal small text-white-50">Manager</span></span>
@@ -87,30 +90,33 @@
     {% if request.portal %}
     <a class="spm-nav-link" href="/portal/"><i class="bi bi-house"></i>My rental</a><a class="spm-nav-link" href="/inbox/"><i class="bi bi-bell"></i>Notifications</a><a class="spm-nav-link" href="/portal/password/"><i class="bi bi-key"></i>Change password</a>
     {% else %}
-    <div class="spm-nav-label">Workspace</div>
+    <div class="spm-nav-label">Portfolio</div>
     <nav>
       <a class="spm-nav-link {% if request.path == '/' %}active{% endif %}" href="/"><i class="bi bi-grid-1x2"></i> Dashboard</a>
       <a class="spm-nav-link {% if '/properties/' in request.path %}active{% endif %}" href="/properties/"><i class="bi bi-buildings"></i> Properties</a>
       <a class="spm-nav-link {% if '/tenants/' in request.path %}active{% endif %}" href="/tenants/"><i class="bi bi-people"></i> Tenants</a>
+      <div class="spm-nav-label">Rent &amp; payments</div>
       <a class="spm-nav-link {% if '/rent/' in request.path %}active{% endif %}" href="/rent/"><i class="bi bi-receipt"></i> Rent management</a>
       <a class="spm-nav-link {% if '/collections/' in request.path %}active{% endif %}" href="/collections/"><i class="bi bi-cash-stack"></i> Rent collection</a>
       <a class="spm-nav-link {% if '/calendar/' in request.path %}active{% endif %}" href="/calendar/"><i class="bi bi-calendar3"></i> Rent calendar</a>
       <a class="spm-nav-link {% if '/arrears/' in request.path %}active{% endif %}" href="/arrears/"><i class="bi bi-clock-history"></i> Arrears &amp; penalties</a>
+      <a class="spm-nav-link {% if '/payments/' in request.path %}active{% endif %}" href="/payments/"><i class="bi bi-wallet2"></i> Payments</a>
+      <div class="spm-nav-label">Management</div>
       <a class="spm-nav-link {% if "/operations/" in request.path %}active{% endif %}" href="/operations/expenses/"><i class="bi bi-tools"></i> Property operations</a>
       <a class="spm-nav-link {% if '/reports/' in request.path %}active{% endif %}" href="/reports/"><i class="bi bi-bar-chart-line"></i> Financial reports</a>
-      <a class="spm-nav-link {% if '/payments/' in request.path %}active{% endif %}" href="/payments/"><i class="bi bi-wallet2"></i> Payments</a>
     </nav>
-    <div class="spm-nav-label mt-4">Administration</div>
+
     <nav>
       {% if request.user.is_staff %}
       <a class="spm-nav-link" href="/admin/"><i class="bi bi-gear"></i> Admin settings</a>
       {% endif %}
     </nav>
-    <a class="spm-nav-link" href="/inbox/"><i class="bi bi-tools"></i>Requests & alerts</a>{% endif %}
-    <div class="spm-sidebar-foot">
+    <a class="spm-nav-link" href="/inbox/"><i class="bi bi-bell"></i>Requests &amp; alerts</a>{% endif %}
+    {% if not request.portal %}<div class="spm-sidebar-foot">
       <div class="d-flex align-items-center gap-2 mb-1"><i class="bi bi-shield-check"></i><span>Property operations</span></div>
       <span>Financial figures in UGX</span>
     </div>
+    {% endif %}
   </aside>
 
   <div class="spm-main">
@@ -120,52 +126,36 @@
         <strong>Smart Property Manager</strong>
       </div>
       <div class="d-none d-lg-block text-secondary small"><i class="bi bi-calendar3 me-2"></i>{% now "l, d F Y" %}</div>
-      <div class="dropdown d-lg-none">
-        <button class="btn btn-light border" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Open navigation"><i class="bi bi-list fs-5"></i></button>
-        <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 p-2">
-          <li><a class="dropdown-item" href="/inbox/">{% if request.portal %}Notifications{% else %}Requests & alerts{% endif %}</a></li>
-          {% if request.portal %}<li><a class="dropdown-item" href="/portal/">My rental</a></li><li><a class="dropdown-item" href="/portal/password/">Change password</a></li>{% else %}
-          <li><a class="dropdown-item rounded-2" href="/"><i class="bi bi-grid-1x2 me-2"></i>Dashboard</a></li>
-          <li><a class="dropdown-item rounded-2" href="/properties/"><i class="bi bi-buildings me-2"></i>Properties</a></li>
-          <li><a class="dropdown-item rounded-2" href="/tenants/"><i class="bi bi-people me-2"></i>Tenants</a></li>
-          <li><a class="dropdown-item rounded-2" href="/rent/"><i class="bi bi-receipt me-2"></i>Rent management</a></li>
-          <li><a class="dropdown-item rounded-2" href="/collections/">Rent collection</a></li>
-          <li><a class="dropdown-item rounded-2" href="/calendar/">Rent calendar</a></li>
-          <li><a class="dropdown-item rounded-2" href="/arrears/">Arrears &amp; penalties</a></li>
-          <li><a class="dropdown-item rounded-2" href="/operations/expenses/">Property operations</a></li>
-          <li><a class="dropdown-item rounded-2" href="/reports/"><i class="bi bi-bar-chart-line me-2"></i>Financial reports</a></li>
-          <li><a class="dropdown-item rounded-2" href="/payments/"><i class="bi bi-wallet2 me-2"></i>Payments</a></li>
-          {% if request.user.is_staff %}<li><hr class="dropdown-divider"></li><li><a class="dropdown-item rounded-2" href="/admin/"><i class="bi bi-gear me-2"></i>Admin settings</a></li>{% endif %}
-        {% endif %}</ul>
-      </div>
+      <button class="btn btn-light border d-lg-none me-auto ms-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#navigation" aria-controls="navigation" aria-label="Open navigation"><i class="bi bi-list fs-5"></i></button>
       <div class="d-flex align-items-center gap-3">
         <div class="text-end d-none d-sm-block">
           <div class="fw-semibold small">{{ request.user.get_full_name|default:request.user.username }}</div>
-          <div class="text-secondary" style="font-size:.72rem">{% if request.user.is_superuser %}Administrator{% elif request.user.is_staff %}Staff{% else %}User account{% endif %}</div>
+          <div class="text-secondary" style="font-size:.72rem">{% if request.portal %}Tenant{% elif request.user.is_superuser %}Administrator{% elif request.user.staff_profile.role == "MANAGER" %}Manager{% elif request.user.is_staff %}Staff{% else %}User account{% endif %}</div>
         </div>
         <a href="/inbox/" class="btn btn-light border position-relative" aria-label="Notifications, {{ unread }} new"><i class="bi bi-bell"></i>{% if unread %}<span class="badge rounded-pill text-bg-danger position-absolute top-0 start-100 translate-middle">{{ unread }}</span>{% endif %}</a>
         <span class="spm-user-dot">{{ request.user.username|slice:":1"|upper }}</span>
         <form method="post" action="/accounts/logout/" class="m-0">
           {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-secondary" title="Sign out"><i class="bi bi-box-arrow-right"></i><span class="d-none d-sm-inline ms-1">Sign out</span></button>
+          <button type="submit" class="btn btn-sm btn-outline-secondary" title="Sign out" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i><span class="d-none d-sm-inline ms-1">Sign out</span></button>
         </form>
       </div>
     </header>
 
-    <main class="spm-content">
+    <main class="spm-content" id="content" tabindex="-1">
       {% if messages %}
-        {% for message in messages %}
-          <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        <div class="feedback" aria-label="Messages">{% for message in messages %}
+          <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="{% if message.level == 25 %}status{% else %}alert{% endif %}">
             <i class="bi {% if message.level == 40 %}bi-exclamation-circle{% elif message.level == 25 %}bi-check-circle{% else %}bi-info-circle{% endif %} me-2"></i>{{ message }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
           </div>
-        {% endfor %}
+        {% endfor %}</div>
       {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block panel %}{% endblock %}
 {% include 'core/interactions.html' %}
 {% block extra_js %}{% endblock %}
 </body>

@@ -2,6 +2,8 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
+from django.db.models import Sum
+from django.db.models.functions import TruncMonth
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -56,6 +58,26 @@ def upcoming_bills(properties, today):
     return sorted(rows, key=lambda row: row[0])
 
 
+def receipt_trend(properties, today):
+    month = today.replace(day=1)
+    months = [month]
+    for _ in range(5):
+        months.insert(0, (months[0] - timedelta(days=1)).replace(day=1))
+    totals = {
+        row["month"].date(): row["total"]
+        for row in Payment.objects.filter(
+            status="VERIFIED",
+            tenancy__unit__property__in=properties,
+            payment_date__date__range=(months[0], today),
+        )
+        .annotate(month=TruncMonth("payment_date"))
+        .values("month")
+        .annotate(total=Sum("amount"))
+        .order_by("month")
+    }
+    return [(m, totals.get(m, Decimal(0))) for m in months]
+
+
 @login_required
 @never_cache
 def dashboard(request):
@@ -107,7 +129,18 @@ def dashboard(request):
             }
         )
 
+    trend = receipt_trend(allowed_properties, today)
     context = {
+        "trend": trend,
+        "peak": max(amount for _, amount in trend),
+        "expiring": Tenancy.objects.filter(
+            unit__property__in=allowed_properties,
+            status="ACTIVE",
+            end_date__range=(today, today + timedelta(days=30)),
+        )
+        .select_related("unit__property", "tenant")
+        .order_by("end_date", "pk"),
+        "manager": is_manager(request.user),
         "property_count": allowed_properties.count(),
         "unit_count": Unit.objects.filter(property__in=allowed_properties).count(),
         "occupied_count": Unit.objects.filter(

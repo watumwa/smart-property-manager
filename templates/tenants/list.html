@@ -13,13 +13,17 @@
   </div>
 </div>
 
-<form class="d-flex gap-2 mb-3"><input type="search" name="q" value="{{ q }}" placeholder="Tenant, phone, unit or reference" aria-label="Search tenants"><button class="btn btn-primary">Search</button><a class="btn btn-light border" href=".">Clear</a></form>
+<form class="d-flex gap-2 flex-wrap mb-3"><input style="width:auto;flex:1 1 220px" type="search" name="q" value="{{ q }}" placeholder="Tenant, phone, unit or reference" aria-label="Search tenants">
+<select class="w-auto" name="state" aria-label="Agreement status"><option value="">All statuses</option>
+{% for key,label in states %}<option value="{{ key }}" {% if key == state %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<select class="w-auto" name="sort" aria-label="Sort tenants"><option value="name">Name A–Z</option><option value="reverse" {% if sort == "reverse" %}selected{% endif %}>Name Z–A</option><option value="recent" {% if sort == "recent" %}selected{% endif %}>Newest first</option></select>
+<button class="btn btn-primary">Search</button><a class="btn btn-light border" href=".">Clear</a></form>
 <section class="spm-card overflow-hidden">
   <div class="p-3 p-lg-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div><h2 class="h5 fw-bold mb-1">Registered tenants</h2><p class="small text-secondary mb-0">Tenant and linked rental information</p></div>
-    <span class="badge rounded-pill text-bg-light border text-secondary">Tenant records</span>
+    <span class="badge rounded-pill text-bg-light border text-secondary">{{ tenants.paginator.count }} tenant{{ tenants.paginator.count|pluralize }}</span>
   </div>
-  <div class="table-responsive">
+  <div data-records class="table-responsive">
     <table class="table spm-table mb-0">
       <thead><tr><th>Tenant</th><th>Contact</th><th>Email</th><th>Property / unit</th><th>Payment code</th><th>Monthly rent</th><th>Tenancy</th></tr></thead>
       <tbody>
@@ -31,7 +35,7 @@
             <td>{{ t.email|default:"—" }}</td>
             <td><span class="fw-semibold">{{ tenancy.unit.property.name }}</span><div class="small text-secondary">Unit {{ tenancy.unit.unit_number }}</div></td>
             <td><code>{{ tenancy.payment_reference|default:"Pending" }}</code></td>
-            <td>UGX {{ tenancy.current_rent|floatformat:0 }}</td>
+            <td>UGX {{ tenancy.current_rent|floatformat:"0g" }}</td>
             <td>
               {% if tenancy.status == "ACTIVE" %}<span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Active</span>
               {% elif tenancy.status == "PENDING" %}<span class="badge rounded-pill text-bg-warning-subtle text-warning-emphasis">Pending</span>
@@ -47,4 +51,10 @@
     </table>
   </div>
 </section>
+{% if tenants.has_other_pages %}
+<nav class="d-flex align-items-center justify-content-center gap-3 mt-3" aria-label="Tenant pages">
+{% if tenants.has_previous %}<a class="btn btn-light border" href="?q={{ q|urlencode }}&amp;state={{ state }}&amp;sort={{ sort }}&amp;page={{ tenants.previous_page_number }}">Previous</a>{% endif %}
+Page {{ tenants.number }} of {{ tenants.paginator.num_pages }}
+{% if tenants.has_next %}<a class="btn btn-light border" href="?q={{ q|urlencode }}&amp;state={{ state }}&amp;sort={{ sort }}&amp;page={{ tenants.next_page_number }}">Next</a>{% endif %}
+</nav>{% endif %}
 {% endblock %}

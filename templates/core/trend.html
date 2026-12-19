@@ -1,0 +1,43 @@
+{% load rental %}
+<section class="col-xl-8">
+  <div class="spm-card p-4 h-100">
+    <div class="d-flex justify-content-between gap-3 align-items-start">
+      <div>
+        <h2 class="h5 fw-bold mb-1">Verified receipts</h2>
+        <p class="small text-secondary">By payment date · Includes fees and credit</p>
+      </div>
+      <a class="small" href="/reports/">Financial reports <i class="bi bi-arrow-up-right"></i></a>
+    </div>
+    <output id="trend-value" class="trend-readout" aria-live="polite">{{ month|date:"F Y" }} · UGX {{ received|report_value }}</output>
+    <div class="receipt-trend" role="group" aria-label="Monthly receipts in shillings">
+      {% for period,total in trend %}
+      <button type="button" aria-pressed="{% if forloop.last %}true{% else %}false{% endif %}"
+              data-period="{{ period|date:'F Y' }} · UGX {{ total|report_value }}"
+              aria-label="{{ period|date:'F Y' }}, UGX {{ total|report_value }}">
+        <span class="bar-area"><span style="height:{% widthratio total peak 100 %}%"></span></span>
+        <span>{{ period|date:"M" }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+<section class="col-xl-4">
+  <div class="spm-card p-4 h-100">
+    <div class="d-flex align-items-center justify-content-between">
+      <h2 class="h5 fw-bold m-0">Occupancy</h2>
+      <a class="small" href="/reports/?report=occupancy">View units</a>
+    </div>
+    <div class="occupancy-wrap">
+      <div class="occupancy" style="--fill:{% widthratio occupied_count unit_count 100 %}%">
+        <strong>{% if unit_count %}{% widthratio occupied_count unit_count 100 %}%{% else %}—{% endif %}</strong>
+      </div>
+      <div><strong>{{ occupied_count }} occupied</strong><br>{{ vacant }} vacant<br><small class="text-secondary">{{ unit_count }} total units</small></div>
+    </div>
+    <details class="expiry">
+      <summary>Agreements ending within 30 days <strong>{{ expiring|length }}</strong></summary>
+      {% for lease in expiring %}
+      <a class="d-block border-top py-2" href="{% url 'tenancy-statement' lease.pk %}">{{ lease.tenant }} · {{ lease.unit }} · {{ lease.end_date|date:"d M" }}</a>
+      {% empty %}<p class="small mt-2 mb-0">No agreements ending in this period.</p>{% endfor %}
+    </details>
+  </div>
+</section>

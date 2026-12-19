@@ -15,7 +15,7 @@
 <div>Unpaid penalties<div class="fs-4 fw-semibold">{{ fees|floatformat:"2g" }}</div></div>
 <div class="ms-auto">{{ page.paginator.count }} periods{% if mode == 'calendar' %}<br>{{ month|date:"F Y" }}{% endif %}</div></div>
 {% if mode == "calendar" %}<p class="small m-3">Forecasts show scheduled rent before credits. Only posted bills contribute to balances.</p>{% endif %}
-<div class="table-responsive"><table class="table spm-table align-middle mb-0"><thead><tr><th>Tenant / unit</th><th>Due date</th><th>Grace ends</th><th>Rent left</th><th>Fees left</th><th>Status</th><th></th></tr></thead><tbody>
+<div data-records class="table-responsive"><table class="table spm-table align-middle mb-0"><thead><tr><th>Tenant / unit</th><th>Due date</th><th>Grace ends</th><th>Rent left</th><th>Fees left</th><th>Status</th><th></th></tr></thead><tbody>
 {% for r in page %}<tr><td><a class="fw-semibold" href="{% url 'tenancy-statement' r.lease.pk %}">{{ r.lease.tenant }}</a><div class="small text-secondary">{{ r.lease.unit }}</div></td><td>{{ r.due|date:"d M Y" }}</td><td>{{ r.grace|date:"d M Y" }}</td><td>{{ r.rent|floatformat:"2g" }}</td><td>{{ r.fees|floatformat:"2g" }}</td><td><strong class="{% if r.timing == 'Overdue' %}text-danger{% elif r.timing == 'Settled' %}text-success{% endif %}">{{ r.timing }}</strong><div class="small">{{ r.status }}</div></td><td>{% if r.rent or r.fees %}<a class="btn btn-sm btn-outline-primary" href="/payments/?lease={{ r.lease.pk }}">Collect</a>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="7" class="text-center p-5">No rental periods match these filters.</td></tr>{% endfor %}
 </tbody></table></div></section>

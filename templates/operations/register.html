@@ -4,7 +4,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
  <div><div class="spm-eyebrow">Property operations</div><h1 class="spm-page-title">{{ kind|title }}</h1></div>
- {% if can_add %}<a class="btn btn-primary" href="{% url 'operation-new' kind %}">+ Add {{ label|lower }}</a>{% endif %}
+ {% if can_add %}<a class="btn btn-primary" data-entry href="{% url 'operation-new' kind %}">+ Add {{ label|lower }}</a>{% endif %}
 </div>
 <nav class="nav nav-underline mb-3" aria-label="Property operations">
  <a class="nav-link {% if kind == 'expenses' %}active{% endif %}" href="/operations/expenses/">Expenses</a>
@@ -12,13 +12,13 @@
  <a class="nav-link {% if kind == 'maintenance' %}active{% endif %}" href="/operations/maintenance/">Maintenance</a>
 </nav>
 <form class="d-flex gap-2 flex-wrap mb-3">
- <input class="form-control flex-fill w-auto" aria-label="Search register" name="q" placeholder="Search by property or details" value="{{ q }}">
+ <input class="form-control flex-fill w-auto" aria-label="Search register" name="q" placeholder="Search by #ID, property or details" value="{{ q }}">
  <select class="form-select w-auto" name="state" aria-label="Status"><option value="">All statuses</option>{% for key,name in states %}<option value="{{ key }}" {% if key == state %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
  <button class="btn btn-light border">Filter</button>{% if q or state %}<a class="btn btn-link" href="?">Clear</a>{% endif %}
 </form>
 <p class="small text-secondary">{{ page.paginator.count }} record{{ page.paginator.count|pluralize }} · Latest changes first</p>
 {% for row in page %}
-<article class="spm-card mb-3 p-3 text-break">
+<article id="record-{{ row.pk }}" class="spm-card mb-3 p-3 text-break">
  <div class="d-flex gap-2 flex-wrap justify-content-between">
   <h2 class="h6 fw-bold">#{{ row.pk }} · {{ row.property }} {% if row.unit %} / {{ row.unit.unit_number }}{% endif %}</h2>
   <div><span class="badge {% if row.status == 'PAID' or row.status == 'COMPLETED' %}text-bg-success{% elif row.status == 'PENDING' or row.status == 'OPEN' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ row.state }}</span>
@@ -54,3 +54,5 @@
 {{ page.number }} of {{ page.paginator.num_pages }}
 {% if page.has_next %}<a href="?q={{ q|urlencode }}&state={{ state|urlencode }}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
 {% endblock %}
+
+{% block panel %}{% include 'core/drawer.html' %}{% endblock %}

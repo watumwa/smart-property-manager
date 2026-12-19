@@ -50,7 +50,7 @@ const nav=document.getElementById("steps"),controls=document.getElementById("con
 let index=0;
 function show(i){
  index=i;
- steps.forEach((section,j)=>{section.hidden=j!==i;nav.children[j].className="btn btn-sm "+(j===i?"btn-primary":"btn-light border");nav.children[j].disabled=j>i;});
+ steps.forEach((section,j)=>{section.hidden=j!==i;nav.children[j].className="btn btn-sm "+(j===i?"btn-primary":j<i?"completed":"btn-light border");nav.children[j].disabled=j>i;nav.children[j].setAttribute("aria-current",j===i?"step":"false");});
  back.hidden=i===0;forward.hidden=i===steps.length-1;
  preview();
 }

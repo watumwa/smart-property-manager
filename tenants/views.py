@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, render
 
@@ -18,6 +19,11 @@ def tenant_list(request):
     visible_tenancies = Tenancy.objects.filter(
         unit__property__in=allowed
     ).select_related("unit__property")
+    state = request.GET.get("state", "")
+    if state in dict(Tenancy.STATUS):
+        visible_tenancies = visible_tenancies.filter(status=state)
+    else:
+        state = ""
     tenants = (
         Tenant.objects.filter(tenancies__unit__property__in=allowed)
         .distinct()
@@ -36,6 +42,8 @@ def tenant_list(request):
                 "tenancies", queryset=visible_tenancies, to_attr="visible_tenancies"
             )
         )
+    if state:
+        tenants = tenants.filter(tenancies__in=visible_tenancies).distinct()
     if q:
         tenants = tenants.filter(
             Q(full_name__icontains=q)
@@ -47,10 +55,24 @@ def tenant_list(request):
                 )
             )
         ).distinct()
+    sort = request.GET.get("sort", "name")
+    ordering = {"name": "full_name", "reverse": "-full_name", "recent": "-pk"}
+    if sort not in ordering:
+        sort = "name"
+    page = Paginator(tenants.order_by(ordering[sort], "pk"), 25).get_page(
+        request.GET.get("page")
+    )
     return render(
         request,
         "tenants/list.html",
-        dict(tenants=tenants, manager=is_manager(request.user), q=q),
+        dict(
+            tenants=page,
+            manager=is_manager(request.user),
+            q=q,
+            sort=sort,
+            state=state,
+            states=Tenancy.STATUS,
+        ),
     )
 
 

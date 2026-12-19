@@ -1,12 +1,88 @@
 <dialog id="review" aria-labelledby="review-title">
 <div class="spm-eyebrow mb-2">Review action</div><h2 class="h5 fw-bold" id="review-title"></h2><p id="review-details" class="text-secondary"></p>
+<div id="review-changes" class="mb-3"></div>
 <div class="d-flex justify-content-end gap-2"><button class="btn btn-light border" type="button" id="review-cancel" autofocus>Go back</button><button type="button" class="btn btn-primary" id="review-ok">Confirm</button></div>
 </dialog>
 <script>
 (()=>{
 const dialog=document.querySelector('#review');
+// Keep native selects and keyboard navigation. Search only the server-authorized options.
+function enhanceSelectors(root){
+for(const select of root.querySelectorAll('form[method=post] select:not(:disabled)')){
+ if(select.options.length<10 || select.multiple || !select.id) continue;
+ const options=Array.from(select.options);
+ const search=document.createElement('input');
+ search.type='search';
+ search.className='mb-2';
+ search.placeholder='Filter '+(select.labels?.[0]?.textContent.replace('*','').trim()||'choices').toLowerCase();
+ search.setAttribute('aria-label',search.placeholder);
+ search.setAttribute('aria-controls',select.id);
+ select.before(search);
+ const filter=()=>{
+   const term=search.value.trim().toLowerCase();
+   const current=select.value;
+   const matches=options.filter(o=>!o.value||o.value===current||o.text.toLowerCase().includes(term));
+   select.replaceChildren(...matches);
+   select.value=current;
+ };
+ search.addEventListener('input',filter);
+ search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();select.focus()}});
+ select.addEventListener('change',()=>{search.value='';filter()});
+}
+}
+enhanceSelectors(document);
+document.getElementById('panel-body')?.addEventListener('entryloaded',e=>enhanceSelectors(e.target));
+const textValue=el=>el.tagName==='SELECT'?el.selectedOptions[0]?.textContent.trim():
+ el.type==='checkbox'?(el.checked?'Yes':'No'):el.value.trim();
+const originals=new Map();
+for(const el of document.querySelectorAll('form[data-edit] :is(input,select,textarea):not(:disabled)')){
+ if(el.name && !['hidden','password','file'].includes(el.type)) originals.set(el,textValue(el));
+}
+function showChanges(form){
+ const list=document.getElementById('review-changes');
+ list.replaceChildren();
+ for(const [el,before] of originals){
+   if(el.form!==form || textValue(el)===before)continue;
+   const item=document.createElement('div'),field=document.createElement('small');
+   field.textContent=el.labels?.[0]?.textContent.replace('*','').trim()||el.name;
+   item.append(field,(before||'Empty')+' → '+(textValue(el)||'Empty'));
+   list.append(item);
+ }
+}
+for(const link of document.querySelectorAll('.spm-nav-link')){
+ if(link.pathname===location.pathname)link.classList.add('active');
+ if(link.classList.contains('active'))link.setAttribute('aria-current','page');
+}
+const feedback=document.querySelector('.feedback');
+if(feedback && !feedback.querySelector('.alert:not(.alert-success)')){
+ feedback.classList.add('only-success');
+ const timeout=setTimeout(()=>feedback.remove(),8500);
+ for(const event of ['pointerenter','focusin'])feedback.addEventListener(event,()=>clearTimeout(timeout));
+}
+const periods=document.querySelectorAll('[data-period]');
+for(const period of periods){
+ const choose=()=>{
+  periods.forEach(p=>p.setAttribute('aria-pressed',String(p===period)));
+  document.getElementById('trend-value').textContent=period.dataset.period;
+ };
+ period.addEventListener('click',choose);
+ period.addEventListener('focus',choose);
+}
+for(const table of document.querySelectorAll('[data-records] table')){
+ const headings=Array.from(table.tHead?.rows[0]?.cells||[],th=>th.textContent.trim());
+ if(!headings.length)continue;
+ for(const cell of table.querySelectorAll('tbody td:not([colspan])')){
+   cell.dataset.heading=headings[cell.cellIndex]||'';
+   const content=document.createElement('div');
+   content.className='cell-value';
+   content.append(...cell.childNodes);
+   cell.append(content);
+ }
+ table.parentElement.classList.add('mobile-records');
+}
 let pending,trigger,approved=false,dirty=false;
-document.querySelectorAll('form[data-dirty]').forEach(f=>f.addEventListener('input',()=>dirty=true));
+document.addEventListener('input',e=>{if(e.target.closest('form[data-dirty]'))dirty=true});
+document.getElementById('entry-panel')?.addEventListener('close',()=>dirty=false);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
 document.querySelector('#review-cancel').onclick=()=>dialog.close();
 document.querySelector('#review-ok').onclick=()=>{
@@ -20,12 +96,14 @@ document.addEventListener('submit',e=>{
   const action=f.elements.namedItem('action');
   const label=action?.selectedOptions?.[0]?.textContent||trigger?.textContent.trim()||'Confirm';
   document.querySelector('#review-title').textContent=f.dataset.confirm;
-  const values=[f.querySelector('#preview')?.textContent,f.elements.tenancy?.selectedOptions?.[0]?.textContent,f.elements.amount?.value?'UGX '+Number(f.elements.amount.value).toLocaleString('en-UG'):null,f.elements.reason?.value];
+  const values=[f.querySelector('#preview')?.textContent,f.elements.tenancy?.selectedOptions?.[0]?.textContent,f.elements.amount?.value?'UGX '+Number(f.elements.amount.value).toLocaleString('en-UG'):null,f.elements.reason?.value,f.elements.reference?.value];
   document.querySelector('#review-details').textContent=[label,...values].filter(Boolean).join(' · ');
   document.querySelector('#review-ok').textContent=label;
+  showChanges(f);
+  document.querySelector('#review-ok').className='btn '+(trigger?.matches('.btn-danger,.btn-outline-danger')||action?.value==='EXIT'?'btn-danger':'btn-primary');
   dialog.showModal();return;
  }
- dirty=false;
+ if(f.method==='post')dirty=false;
  if(f.method=='post'){f.dataset.sent='1';f.setAttribute('aria-busy','true')}
 });
 window.addEventListener('pageshow',()=>document.querySelectorAll('[data-sent]').forEach(f=>{delete f.dataset.sent;f.removeAttribute('aria-busy')}));
