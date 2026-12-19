@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load rental %}
 {% block title %}My rental account{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
@@ -22,9 +23,12 @@
 <div class="col-xl-5">
 <section class="spm-card p-4 mb-4"><h2 class="h5 fw-bold">Pay rent</h2>
 <p>Include <strong>{{ lease.payment_reference }}</strong> with a bank transfer. Use the bank details confirmed by your property manager.</p>
-{% if mobile and lease.status == "ACTIVE" %}<form action="{% url 'mobile-start' %}" method="post" data-confirm="Request a mobile payment?">{% csrf_token %}{{ mobile.as_p }}<button class="btn btn-primary">Request phone prompt</button></form>{% else %}<div class="small text-secondary">Mobile payments unavailable. Contact your manager for cash collection.</div>{% endif %}
+{% if awaiting %}<div class="alert alert-warning">Your payment is awaiting verification. Please do not pay again. Contact your manager if it stays under review.</div>
+{% elif mobile and lease.status == "ACTIVE" %}<p class="small text-secondary">Use your registered mobile number and enter the amount in whole UGX. An email address must be on file.</p><form action="{% url 'mobile-start' %}" method="post" data-confirm="Request a mobile payment?">{% csrf_token %}{{ mobile.as_p }}<button class="btn btn-primary">Request phone prompt</button></form>{% else %}<div class="small text-secondary">Mobile payments unavailable. Contact your manager for cash collection.</div>{% endif %}
 {% for attempt in attempts %}<div class="mt-2 small">{{ attempt.get_network_display }} · UGX {{ attempt.amount }} · {{ attempt.status }}</div>{% endfor %}</section>
 <section class="spm-card p-4"><h2 class="h5 fw-bold">Maintenance</h2>
 {% if lease.status == "ACTIVE" %}<form method="post" data-dirty>{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary mb-3">Report a problem</button></form>{% endif %}
 {% for repair in lease.repairs.all reversed %}<div class="border-top py-2"><strong>#{{ repair.pk }} · {{ repair.get_status_display }}</strong><p class="small">{{ repair.description }}</p></div>{% endfor %}</section></div></div>
+<section class="spm-card p-3 mt-3"><h2 class="h5">Utility bills</h2><p class="small text-secondary">Separate from rent and late fees. Give your manager the receipt after payment.</p>{% for bill in lease.utilities.all %}<div class="border-top py-2">{{ bill.get_utility_type_display }} · {{ bill.billing_period|date:"M Y" }} · UGX {{ bill.amount|report_value }} · Due {{ bill.due_date|date:"d M Y" }} · {{ bill.status|title }}</div>{% empty %}No bills for this agreement.{% endfor %}</section>
+{% if sms_enabled or request.portal.sms_phone %}<form method="post" action="/portal/sms/" class="spm-card mt-3 p-3">{% csrf_token %}<h2 class="h5">Rent reminders by SMS</h2>{% if request.portal.sms_phone %}{% if not sms_enabled or request.portal.sms_phone != sms_phone %}Paused. Turn off reminders before switching numbers.{% else %}Enabled for {{ sms_phone }}.{% endif %} <button class="btn btn-light border" name="action" value="disable">Turn off SMS</button>{% elif sms_phone and lease.status == "ACTIVE" %}Get up to one rent reminder a day at {{ sms_phone }}. You can turn this off here anytime. <input type="hidden" name="phone" value="{{ sms_phone }}"><button class="btn btn-primary" name="action" value="enable">Enable SMS</button>{% else %}An active agreement and a valid Uganda mobile number are required.{% endif %}</form>{% endif %}
 {% endblock %}

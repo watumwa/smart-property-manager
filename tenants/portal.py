@@ -11,12 +11,15 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.access import is_manager, visible_properties
+from core.providers import uganda
 from operations.models import MaintenanceRequest
-from payments.mobile import MobileForm, available, start
+from operations.views import change_repair
+from payments.mobile import MobileForm, available, reconcile, start
 from payments.models import CollectionAttempt, Payment
 
 from .models import PortalAccount, Tenancy
-from .notices import notify, upcoming
+from .notices import upcoming
+from .tasks import enabled
 from .workflow import audit, held
 
 
@@ -50,6 +53,7 @@ class PortalBoundary:
             "inbox",
             "tenancy-statement",
             "mobile-start",
+            "portal-sms",
         }:
             raise PermissionDenied
 
@@ -190,6 +194,8 @@ def home(request):
         "portal/home.html",
         dict(
             lease=lease,
+            sms_enabled=enabled(),
+            sms_phone=uganda(lease.tenant.phone),
             form=form,
             bills=bills,
             total=sum(b.balance for b in bills if b.due_date <= today)
@@ -202,7 +208,10 @@ def home(request):
             held=held(lease),
             due=upcoming(lease, today),
             payments=lease.payments.order_by("-pk"),
-            mobile=MobileForm() if available() else None,
+            mobile=MobileForm(initial={"phone": uganda(lease.tenant.phone)})
+            if available()
+            else None,
+            awaiting=lease.attempts.filter(status__in=["PENDING", "REVIEW"]).exists(),
             attempts=lease.attempts.order_by("-pk")[:5],
         ),
     )
@@ -216,14 +225,23 @@ def mobile_start(request):
     form = MobileForm(request.POST)
     if form.is_valid():
         try:
-            start(request.portal.tenancy, form.cleaned_data)
+            attempt = start(request.portal.tenancy, form.cleaned_data)
+            if getattr(attempt, "authorization_url", None):
+                return redirect(attempt.authorization_url)
+            if getattr(attempt, "unconfirmed", False):
+                messages.warning(
+                    request,
+                    "We could not confirm the phone prompt. Do not pay again while verification is pending.",
+                )
+                return redirect("portal")
             messages.info(
                 request,
                 "Check your phone. Your balance changes only after provider confirmation.",
             )
         except (ValueError, IntegrityError):
             messages.error(
-                request, "Check the amount and any pending request before trying again."
+                request,
+                "Check your balance, registered phone and email, and pending requests before trying again.",
             )
     else:
         messages.error(
@@ -274,15 +292,7 @@ def inbox(request):
         if status not in dict(repair.STATUS):
             raise PermissionDenied
         if status != repair.status:
-            repair.status = status
-            repair.completed_at = timezone.now() if status == "COMPLETED" else None
-            repair.save()
-            audit(request.user, repair, "REPAIR_STATUS", status=status)
-            notify(
-                repair.tenancy_id,
-                f"repair-{repair.pk}-{repair.updated_at}",
-                f"Maintenance #{repair.pk} · {repair.get_status_display()}",
-            )
+            change_repair(request.user, repair, status)
             messages.success(request, "Maintenance status updated.")
         return redirect("inbox")
     return render(
@@ -300,3 +310,48 @@ def inbox(request):
             manager=is_manager(request.user),
         ),
     )
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def sms(request):
+    if not request.portal:
+        raise PermissionDenied
+    account = PortalAccount.objects.select_for_update().get(user=request.user)
+    phone = uganda(account.tenancy.tenant.phone)
+    action = request.POST.get("action")
+    if (
+        action == "enable"
+        and enabled()
+        and phone
+        and phone == request.POST.get("phone")
+        and account.tenancy.status == "ACTIVE"
+    ):
+        account.sms_phone = phone
+    elif action == "disable":
+        account.sms_phone = ""
+        account.remindersms_set.filter(status="QUEUED").update(status="SUPPRESSED")
+    else:
+        raise PermissionDenied
+    account.save()
+    audit(request.user, account, "SMS_CONSENT", enabled=bool(account.sms_phone))
+    messages.success(request, "SMS preference saved.")
+    return redirect("portal")
+
+
+@login_required
+@require_POST
+def recheck(request, pk):
+    if not is_manager(request.user) or not available():
+        raise PermissionDenied
+    attempt = get_object_or_404(CollectionAttempt, pk=pk, status="REVIEW")
+    try:
+        reconcile(pk, review=True)
+    except (ConnectionError, TimeoutError, IntegrityError):
+        messages.error(request, "Verification failed. Keep this payment under review.")
+    else:
+        attempt.refresh_from_db()
+        audit(request.user, attempt, "PROVIDER_RECHECK", status=attempt.status)
+        messages.info(request, f"Payment status · {attempt.status}")
+    return redirect("inbox")

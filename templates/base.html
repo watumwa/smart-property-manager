@@ -96,6 +96,7 @@
       <a class="spm-nav-link {% if '/collections/' in request.path %}active{% endif %}" href="/collections/"><i class="bi bi-cash-stack"></i> Rent collection</a>
       <a class="spm-nav-link {% if '/calendar/' in request.path %}active{% endif %}" href="/calendar/"><i class="bi bi-calendar3"></i> Rent calendar</a>
       <a class="spm-nav-link {% if '/arrears/' in request.path %}active{% endif %}" href="/arrears/"><i class="bi bi-clock-history"></i> Arrears &amp; penalties</a>
+      <a class="spm-nav-link {% if "/operations/" in request.path %}active{% endif %}" href="/operations/expenses/"><i class="bi bi-tools"></i> Property operations</a>
       <a class="spm-nav-link {% if '/reports/' in request.path %}active{% endif %}" href="/reports/"><i class="bi bi-bar-chart-line"></i> Financial reports</a>
       <a class="spm-nav-link {% if '/payments/' in request.path %}active{% endif %}" href="/payments/"><i class="bi bi-wallet2"></i> Payments</a>
     </nav>
@@ -131,6 +132,7 @@
           <li><a class="dropdown-item rounded-2" href="/collections/">Rent collection</a></li>
           <li><a class="dropdown-item rounded-2" href="/calendar/">Rent calendar</a></li>
           <li><a class="dropdown-item rounded-2" href="/arrears/">Arrears &amp; penalties</a></li>
+          <li><a class="dropdown-item rounded-2" href="/operations/expenses/">Property operations</a></li>
           <li><a class="dropdown-item rounded-2" href="/reports/"><i class="bi bi-bar-chart-line me-2"></i>Financial reports</a></li>
           <li><a class="dropdown-item rounded-2" href="/payments/"><i class="bi bi-wallet2 me-2"></i>Payments</a></li>
           {% if request.user.is_staff %}<li><hr class="dropdown-divider"></li><li><a class="dropdown-item rounded-2" href="/admin/"><i class="bi bi-gear me-2"></i>Admin settings</a></li>{% endif %}

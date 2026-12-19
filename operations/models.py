@@ -6,6 +6,13 @@ from properties.models import Property, Unit
 
 
 class UtilityBill(TimeStampedModel):
+    tenancy = models.ForeignKey(
+        "tenants.Tenancy",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="utilities",
+    )
     TYPES = [("WATER", "Water"), ("ELECTRICITY", "Electricity"), ("OTHER", "Other")]
     PAYER = [("LANDLORD", "Landlord"), ("TENANT", "Tenant"), ("MANAGER", "Manager")]
     property = models.ForeignKey(
@@ -68,6 +75,15 @@ class MaintenanceRequest(TimeStampedModel):
 
 
 class Expense(TimeStampedModel):
+    utility = models.OneToOneField(
+        UtilityBill, null=True, blank=True, on_delete=models.PROTECT
+    )
+    repair = models.OneToOneField(
+        MaintenanceRequest, null=True, blank=True, on_delete=models.PROTECT
+    )
+    submitted_by = models.ForeignKey("auth.User", null=True, on_delete=models.PROTECT)
+    paid_at = models.DateTimeField(null=True)
+    reference = models.CharField(max_length=100, blank=True)
     STATUS = [
         ("PENDING", "Pending approval"),
         ("APPROVED", "Approved"),

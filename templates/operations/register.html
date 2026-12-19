@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load rental %}
+{% block title %}{{ kind|title }} · Smart Property Manager{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+ <div><div class="spm-eyebrow">Property operations</div><h1 class="spm-page-title">{{ kind|title }}</h1></div>
+ {% if can_add %}<a class="btn btn-primary" href="{% url 'operation-new' kind %}">+ Add {{ label|lower }}</a>{% endif %}
+</div>
+<nav class="nav nav-underline mb-3" aria-label="Property operations">
+ <a class="nav-link {% if kind == 'expenses' %}active{% endif %}" href="/operations/expenses/">Expenses</a>
+ <a class="nav-link {% if kind == 'utilities' %}active{% endif %}" href="/operations/utilities/">Utilities</a>
+ <a class="nav-link {% if kind == 'maintenance' %}active{% endif %}" href="/operations/maintenance/">Maintenance</a>
+</nav>
+<form class="d-flex gap-2 flex-wrap mb-3">
+ <input class="form-control flex-fill w-auto" aria-label="Search register" name="q" placeholder="Search by property or details" value="{{ q }}">
+ <select class="form-select w-auto" name="state" aria-label="Status"><option value="">All statuses</option>{% for key,name in states %}<option value="{{ key }}" {% if key == state %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+ <button class="btn btn-light border">Filter</button>{% if q or state %}<a class="btn btn-link" href="?">Clear</a>{% endif %}
+</form>
+<p class="small text-secondary">{{ page.paginator.count }} record{{ page.paginator.count|pluralize }} · Latest changes first</p>
+{% for row in page %}
+<article class="spm-card mb-3 p-3 text-break">
+ <div class="d-flex gap-2 flex-wrap justify-content-between">
+  <h2 class="h6 fw-bold">#{{ row.pk }} · {{ row.property }} {% if row.unit %} / {{ row.unit.unit_number }}{% endif %}</h2>
+  <div><span class="badge {% if row.status == 'PAID' or row.status == 'COMPLETED' %}text-bg-success{% elif row.status == 'PENDING' or row.status == 'OPEN' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ row.state }}</span>
+  {% if row.status == 'PENDING' and row.due_date < today %}<span class="badge text-bg-danger">Overdue</span>{% endif %}</div>
+ </div>
+ {% if kind == "utilities" %}
+ <strong>{{ row.get_utility_type_display }} · {{ row.billing_period|date:"M Y" }} · UGX {{ row.amount|report_value }}</strong>
+ <div>{{ row.get_payer_display }} {{ row.tenancy.tenant }} · Due {{ row.due_date|date:"d M Y" }} {% if row.account_or_meter_number %}· Meter / account {{ row.account_or_meter_number }}{% endif %}</div>
+ {% elif kind == "expenses" %}
+ <strong>{{ row.category }} · UGX {{ row.amount|report_value }}</strong> · {{ row.incurred_on|date:"d M Y" }}
+ <div>{{ row.description }}</div><small>Submitted by {{ row.submitted_by|default:"—" }} {% if row.status == "PENDING" and row.submitted_by == request.user %}· A different manager must approve{% endif %} {% if row.approved_by %}· Approved by {{ row.approved_by }}{% endif %}</small>
+ {% else %}
+ <strong>{{ row.get_priority_display }} priority · {{ row.assigned_to|default:"Unassigned" }}</strong>
+ <div>{{ row.description }}</div><small>{{ row.reported_by }} · {{ row.created_at|date:"d M Y" }} · Estimate (UGX) {{ row.estimated_cost|default_if_none:"—" }} · Actual (UGX) {{ row.actual_cost|default_if_none:"—" }}</small>
+ {% if row.status == "IN_PROGRESS" and row.actual_cost == None %}<div class="form-text">Edit the request and enter the final cost to enable completion.</div>{% endif %}
+ {% endif %}
+ {% if row.reference %}<div class="small">Receipt {{ row.reference }} · {{ row.paid_at|date:"d M Y" }}</div>{% endif %}
+ {% if row.expense %}<div class="small">Expense #{{ row.expense.pk }} · {{ row.expense.get_status_display }}</div>{% endif %}
+ {% if row.can_edit or row.actions %}
+ <div class="d-flex gap-2 flex-wrap border-top mt-3 pt-3">
+ {% if row.can_edit %}<a class="btn btn-light btn-sm border" href="{% url 'operation-edit' kind row.pk %}">Edit</a>{% endif %}
+ {% for key,text in row.actions %}
+ <form method="post" class="d-flex gap-2 flex-wrap" action="{% url 'operation-status' kind row.pk %}" data-confirm="{{ text }} for {{ label|lower }} #{{ row.pk }} at {{ row.property }}?{% if key == 'PAID' %} This records a completed payment. No money will be transferred.{% endif %}">
+ {% csrf_token %}<input type="hidden" name="status" value="{{ key }}">
+ {% if key == "PAID" %}<input class="form-control form-control-sm w-auto" name="reference" required maxlength="100" placeholder="Receipt / transaction ID" aria-label="Receipt or transaction ID">{% endif %}
+ <button class="btn btn-sm {% if key == 'REJECTED' or key == 'CANCELLED' %}btn-outline-danger{% else %}btn-outline-primary{% endif %}">{{ text }}</button></form>
+ {% endfor %}
+ </div>{% endif %}
+</article>
+{% empty %}<div class="spm-card text-center p-4">No records found. {% if q or state %}Try clearing your filters.{% endif %}</div>{% endfor %}
+{% if page.has_other_pages %}<nav class="d-flex gap-3">
+{% if page.has_previous %}<a href="?q={{ q|urlencode }}&state={{ state|urlencode }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
+{{ page.number }} of {{ page.paginator.num_pages }}
+{% if page.has_next %}<a href="?q={{ q|urlencode }}&state={{ state|urlencode }}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+{% endblock %}

@@ -120,3 +120,13 @@ CELERY_BEAT_SCHEDULE["mobile-status"] = {
     "schedule": 60.0,
 }
 MESSAGE_TAGS = {40: "danger"}
+
+FLW_SECRET_KEY = os.getenv("FLW_SECRET_KEY", "")
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
+TWILIO_FROM = os.getenv("TWILIO_FROM", "")
+SMS_ENABLED = os.getenv("SMS_ENABLED", "0") == "1"
+CELERY_BEAT_SCHEDULE["rent-sms"] = {
+    "task": "tenants.tasks.deliver_reminders",
+    "schedule": crontab(minute="*/15", hour="8-18"),
+}

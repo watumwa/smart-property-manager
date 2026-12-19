@@ -178,6 +178,7 @@ class DepositEntry(TimeStampedModel):
 
 
 class PortalAccount(TimeStampedModel):
+    sms_phone = models.CharField(max_length=13, blank=True)
     tenancy = models.OneToOneField(
         Tenancy, on_delete=models.PROTECT, related_name="portal"
     )
@@ -198,3 +199,14 @@ class Notice(TimeStampedModel):
     class Meta:
         unique_together = ("user", "event")
         ordering = ("-pk",)
+
+
+class ReminderSMS(TimeStampedModel):
+    account = models.ForeignKey(PortalAccount, on_delete=models.PROTECT)
+    day = models.DateField()
+    phone = models.CharField(max_length=13)
+    status = models.CharField(max_length=24, default="QUEUED", db_index=True)
+    sid = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        unique_together = ("account", "day")

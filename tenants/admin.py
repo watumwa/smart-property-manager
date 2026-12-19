@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from core.admin import LedgerAdmin
 
-from .models import Tenancy, Tenant
+from .models import ReminderSMS, Tenancy, Tenant
 
 admin.site.register(Tenant)
 
@@ -21,3 +21,9 @@ class TenancyAdmin(LedgerAdmin):
         "status",
     )
     list_filter = ("status", "penalties_enabled")
+
+
+@admin.register(ReminderSMS)
+class ReminderAdmin(LedgerAdmin):
+    list_display = ("day", "account_id", "status", "sid")
+    list_filter = ("status", "day")

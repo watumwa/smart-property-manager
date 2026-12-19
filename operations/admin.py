@@ -4,9 +4,9 @@ from core.admin import LedgerAdmin
 
 from .models import AuditLog, Expense, MaintenanceRequest, UtilityBill
 
-admin.site.register(UtilityBill)
-admin.site.register(MaintenanceRequest)
-admin.site.register(Expense)
+admin.site.register(UtilityBill, LedgerAdmin)
+admin.site.register(MaintenanceRequest, LedgerAdmin)
+admin.site.register(Expense, LedgerAdmin)
 
 
 @admin.register(AuditLog)

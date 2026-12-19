@@ -38,7 +38,7 @@ Resolve duplicate active units before migrating. The two 0004 migrations change 
 - Legacy agreements keep their existing billing day and current-month scheduling. On the statement, a manager may confirm recovery from a month after the last bill if all missing months share the same confirmed terms. This authorizes scheduled posting. Keep automated jobs paused during review. For mixed historic rates, reconcile separately before enabling recovery.
 - Rejection and reversal require a reason. Bank corrections release the transaction for matching. Reversals retain retired allocations and replay verified payments by receipt time. They do not issue external refunds. A waived fee still counts toward its period cap.
 - Exit requires a settled deposit and no pending receipts or future periods. The full final rent remains due. Fees stop after exit. Record subsequent arrears payments against the ended lease. Review any remaining credit separately.
-- Use synthetic data for acceptance testing. Confirm the final period, payment-day fee rule, post-exit treatment and caps with the client before live use. Run concurrency tests against PostgreSQL. Mobile money, automated SMS and direct bank connections remain separate work.
+- Use synthetic data for acceptance testing. Confirm the final period, payment-day fee rule, post-exit treatment and caps with the client before live use. Run concurrency tests against PostgreSQL. Direct bank connections remain separate work.
 
 ## Portal, approvals and daily use
 
@@ -47,13 +47,26 @@ Run the upgrade steps above before starting the updated web and Celery processes
 1. In Tenants, choose Register move-in. Select an available unit, check the suggested rent and review the dates, fees and opening payments before activation. For a returning tenant choose Existing tenant.
 2. From a tenant statement, a manager can create one login specifically for that agreement. Confirm the recipient’s identity and share the temporary password privately. At first sign-in the resident must choose a new password. Suspend or restore access from the same statement. A closed agreement remains available for record keeping until access is suspended.
 3. Tenants sign in at the normal login page. Their home is `/portal/`. Statements and verified receipts can be printed or saved as PDF from the print dialog. Agreement downloads require authentication. Keep the agreements storage directory private and outside web-server static aliases.
-4. The bell opens in-app updates. The daily Celery assessment task also checks upcoming rent, grace deadlines and arrears. Managers use Requests & alerts for maintenance updates and payment review. No outbound SMS or email is sent.
+4. The bell opens in-app updates. The daily Celery assessment task also checks upcoming rent, grace deadlines and arrears. Managers use Requests & alerts for maintenance updates and payment review. SMS is optional and disabled by default.
 5. Cashiers must have assigned properties. Use a separate manager account for approval. The cash recording user cannot approve their own receipt from Payments. This includes managers who record opening cash. Existing payment history is retained. Use statement corrections for financial errors.
 6. Managers can edit properties, unit defaults and tenant contact details. Use a scheduled rent change for an existing lease. Delete only unused records after reviewing the confirmation page. Keep linked records and close tenancies through the statement.
 
-### Mobile integration boundary
+### Property operations
 
-Leave RENT_PROVIDER and RENT_MERCHANT unset. No live MTN or Airtel adapter ships with this release. An approved integration must supply a trusted Python provider class with collect(attempt) and lookup(attempt). Use the attempt UUID for provider idempotency. The scheduled worker polls pending requests. Normalize the provider lookup to status, reference, merchant, currency, amount in Decimal, transaction_id and timezone-aware received_at. Only a matching confirmed SUCCESS posts funds. REVIEW requires investigation. No browser assertion can confirm a payment. Validate provider authentication, retries, settlement, expired attempts and refunds in a sandbox before enabling live collection.
+Back up the database and run `python manage.py migrate` before starting the updated app. Open **Property operations** in the staff menu. Staff see assigned properties. Managers can access all properties.
+
+- **Expenses** — Staff submit costs. A different manager must approve after submission or editing. For manager submissions, use a second manager account. Record the receipt after payment. Only paid expenses enter landlord statements by incurred date. Recording payment transfers no funds.
+- **Utilities** — Managers enter service dates, meter or account, amount, payer and deadline. Use one bill per account, unit, agreement, utility type and month. Tenant bills require an agreement covering the service date. They appear on that agreement’s portal, separately from rent and late fees. Record tenant or manager settlements with a receipt. Submit landlord bills to Expenses once. Paying the linked expense closes the bill.
+- **Maintenance** — Staff and tenants can report faults. Managers edit the assignment, estimate and final cost. Move to In progress, enter the actual cost (zero for free work), then complete. Submit the completed repair as an expense if applicable. Linked expenses use the submission date as the incurred date. Rejected linked expenses can be resubmitted. Cancel incorrect open requests and bills to preserve history.
+
+### Optional collections and reminders
+
+Keep provider variables empty during local testing. Configure secrets outside version control for both Django and Celery. Use Redis, a running Celery worker and one Beat scheduler. Restart all three application processes after configuration changes. Run `python manage.py test operations` for simulated provider checks.
+
+**Flutterwave Uganda** — Configure `RENT_PROVIDER=payments.flutterwave.Flutterwave`, `RENT_MERCHANT` with the numeric account_id in verification results, and `FLW_SECRET_KEY` with a test secret first. Confirm Uganda collections are enabled. The portal uses the registered Uganda phone and tenant email for MTN or Airtel. The worker verifies by unique reference every minute. Only a verified match posts credit. A timeout keeps the request pending. Never repeat a prompt while verification is outstanding. Mismatches and requests unresolved after 24 hours go to Requests & alerts. Check the provider ledger before using Recheck with provider. Unresolved cases remain blocked pending investigation. Test authorization, declines, timeouts, duplicate verification, fees and settlement in the provider sandbox before using live keys. Refunds require separate handling.
+
+**Twilio SMS** — Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, an approved `TWILIO_FROM` and `SMS_ENABLED=1` only after testing with authorized numbers. Each active tenant opts in or out under My rental. The 00:15 rent task queues at most one generic SMS per agreement per reminder day (seven and three days before rent, due day, grace deadline, first overdue day and weekly thereafter). Dispatch runs every 15 minutes from 08:00 to 18:45 local time. Consent, phone, active status and reminder eligibility are checked again. Superusers can inspect Reminder SMS records in admin. ACCEPTED means submitted. Delivery updates are polled for two subsequent calendar days. UNKNOWN is never automatically resent. Check provider logs before follow-up.
+
 
 ## 1. Requirements
 - Python 3.11 or newer
@@ -119,7 +132,7 @@ reference,transaction_date,amount,narrative
 EQ-00001,2026-12-18T09:30:00+03:00,300000,Rent SPM-000123
 ```
 
-The bank's official export format must still be obtained and mapped to these normalized fields. The importer is atomic, rejects conflicting duplicate references and accepts positive incoming amounts only. This repository does not yet contain a live mobile-money/card checkout. Direct bank, mobile-money or gateway integration requires an approved provider, merchant credentials, verified callbacks, idempotency and security review.
+The bank's official export format must still be obtained and mapped to these normalized fields. The importer is atomic, rejects conflicting duplicate references and accepts positive incoming amounts only. Provider settlement and direct bank sync still require separate reconciliation.
 
 ## 6. Production deployment checklist
 - Set `DB_ENGINE=postgresql` and configure `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` and `DB_PORT`.
@@ -129,13 +142,13 @@ The bank's official export format must still be obtained and mapped to these nor
 - Store secrets outside source control; never commit `.env` or bank credentials.
 - Configure encrypted off-site backups and test restoration.
 - Enable 2FA, least-privilege property assignments, audit logging and staff offboarding.
-- Add SMS provider integration only after sender ID, consent, delivery and cost testing.
+- Enable SMS only after sender ID, consent, delivery and cost testing.
 - Complete financial, privacy, security and user acceptance testing before real collections.
 
 ## 7. Known next engineering tasks
 1. Add historical overlap review for imported agreements and test concurrency on PostgreSQL.
 2. Extend property-level filtering to every new staff-facing endpoint and add automated permission tests.
-3. Implement notification templates, SMS provider adapter, deduplication and delivery logs.
+3. Review SMS delivery rates, message costs and opt-outs before expanding to other notification types.
 4. Map the official Equity Bank export to the normalized importer and add statement-import batch reports.
 5. Add provider refunds and settlement tracking. Internal reversals do not send money.
 6. Add double-entry accounting journal and controlled landlord remittance workflow.

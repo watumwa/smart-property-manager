@@ -23,7 +23,14 @@ class MobileForm(forms.ModelForm):
 
 
 def available():
-    return bool(settings.RENT_PROVIDER and settings.RENT_MERCHANT)
+    return bool(
+        settings.RENT_PROVIDER
+        and settings.RENT_MERCHANT
+        and (
+            settings.RENT_PROVIDER != "payments.flutterwave.Flutterwave"
+            or settings.FLW_SECRET_KEY
+        )
+    )
 
 
 def provider():
@@ -42,24 +49,31 @@ def start(lease, data):
             raise ValueError("Check outstanding balance")
         if lease.attempts.filter(status__in=["PENDING", "REVIEW"]).exists():
             raise ValueError("Open request")
+        if hasattr(gateway, "validate"):
+            gateway.validate(lease, data)
         attempt = lease.attempts.create(**data)
     try:
-        gateway.collect(attempt)
+        link = gateway.collect(attempt)
+        if settings.RENT_PROVIDER == "payments.flutterwave.Flutterwave" and isinstance(
+            link, str
+        ):
+            attempt.authorization_url = link
     except (TimeoutError, ConnectionError):
         # The provider may have received the request. Poll before retrying.
-        pass
+        attempt.unconfirmed = True
     return attempt
 
 
-def reconcile(pk):
+def reconcile(pk, *, review=False):
+    expected = "REVIEW" if review else "PENDING"
     attempt = CollectionAttempt.objects.get(pk=pk)
-    if attempt.status != "PENDING":
+    if attempt.status != expected:
         return
     result = provider().lookup(attempt)
     with transaction.atomic():
         Tenancy.objects.select_for_update().get(pk=attempt.tenancy_id)
         attempt = CollectionAttempt.objects.select_for_update().get(pk=pk)
-        if attempt.status != "PENDING":
+        if attempt.status != expected:
             return
         state = result.get("status")
         if state not in ("FAILED", "EXPIRED", "SUCCESS"):
