@@ -38,7 +38,7 @@ footer{text-align:center;color:#5c6d72;margin-top:22px;font-size:12px;line-heigh
 <button class="submit" type="submit"><span>Sign in</span><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
 </form>
 </section>
-<footer><div class="secure"><i class="bi bi-shield-check" aria-hidden="true"></i>Secure account access</div>Powered by <strong>Tafiti Automate</strong></footer>
+<footer>Powered by <strong>Tafiti Automate</strong></footer>
 </main>
 <script>
 (()=>{const password=document.querySelector('input[type=password]'),toggle=document.querySelector('.password-toggle'),form=document.getElementById('login-form'),submit=form.querySelector('.submit');if(password&&toggle){toggle.hidden=false;toggle.onclick=()=>{const show=password.type==='password';password.type=show?'text':'password';toggle.setAttribute('aria-pressed',String(show));toggle.setAttribute('aria-label',show?'Hide password':'Show password');toggle.firstElementChild.className=show?'bi bi-eye-slash':'bi bi-eye'}}form.addEventListener('submit',()=>{submit.disabled=true;submit.querySelector('span').textContent='Signing in…'});window.addEventListener('pageshow',()=>{submit.disabled=false;submit.querySelector('span').textContent='Sign in'});window.addEventListener('beforeinstallprompt',e=>e.preventDefault());})();
