@@ -142,3 +142,12 @@ The bank's official export format must still be obtained and mapped to these nor
 7. Add approval thresholds, management fee invoicing/payment tracking and landlord statements.
 
 This is a development starter, not a production-ready financial platform. Review and harden it before processing real money or personal data.
+
+## Financial dashboard and exports
+
+Install the dependencies in requirements.txt before starting Django. Open Financial reports at `/reports/`, choose a landlord, property and dates, then apply the filters. PDF and Excel export all matching rows of the selected report. All reports exports a workbook with every report available to the signed-in user. Managers see 13 reports. Assigned staff see eight operational reports. Tenant accounts only have their own portal and statement.
+
+- The dashboard covers the current month through today in Kampala time. The rent collection percentage divides rent allocated to posted bills due this month by the principal on those bills. Payments collected earlier can contribute to the percentage.
+- Receipts follow the actual payment date. Verified receipts split into rent, penalties and remaining credit. Pending, reversed and rejected transactions remain in payment history without increasing receipts. Reports use current allocation and verification status, so corrections can change earlier reports.
+- Arrears, occupancy and deposit balances are current snapshots. Overdue days start after the grace deadline. The seven-day dashboard forecast is read-only and excludes forecast amounts from totals.
+- The landlord statement subtracts expenses marked paid by incurred date from rent and fee allocations on period receipts. It excludes deposits and unallocated credit. It does not calculate actual remittances, management commissions or bank settlement. Reconcile these before making a payout.
