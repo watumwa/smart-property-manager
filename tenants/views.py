@@ -134,8 +134,8 @@ def tenancy_statement(request, pk):
     status = request.GET.get("status", "")
     filtered = [
         p for p in payments
-        if (not start or p.payment_date.date() >= start)
-        and (not end or p.payment_date.date() <= end)
+        if (not start or (p.payment_date and p.payment_date.date() >= start))
+        and (not end or (p.payment_date and p.payment_date.date() <= end))
         and (not method or p.method == method)
         and (not status or p.status == status)
     ]
@@ -159,6 +159,6 @@ def tenancy_statement(request, pk):
             value = str(value)
             return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
         for p in filtered:
-            writer.writerow([p.payment_date.isoformat(), safe(p.display_reference), safe(p.get_method_display()), p.amount, safe(p.get_status_display())])
+            writer.writerow([p.payment_date.isoformat() if p.payment_date else "", safe(p.display_reference), safe(p.get_method_display()), p.amount, safe(p.get_status_display())])
         return response
     return render(request, "tenants/statement.html", context)
