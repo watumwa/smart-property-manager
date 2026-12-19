@@ -1,0 +1,94 @@
+from decimal import Decimal
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction, IntegrityError
+from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+from core.access import is_manager, visible_properties
+from .models import Payment, CashHandover, CashHandoverItem
+
+class AmountForm(forms.Form):
+    amount = forms.DecimalField(min_value=0, max_digits=14, decimal_places=2)
+    note = forms.CharField(max_length=255, required=False)
+
+def guard(request):
+    if getattr(request, "portal", None) or not request.user.is_active:
+        raise PermissionDenied
+    if not is_manager(request.user) and not getattr(getattr(request.user, "staff_profile", None), "is_active", False):
+        raise PermissionDenied
+
+def available(user):
+    return Payment.objects.filter(method="CASH", status__in=["PENDING", "VERIFIED"], recorded_by=user, handover_item__isnull=True, tenancy__unit__property__in=visible_properties(user))
+
+@login_required
+def centre(request):
+    guard(request)
+    receipts = available(request.user).select_related("tenancy__tenant", "tenancy__unit").order_by("created_at")
+    history = CashHandover.objects.select_related("collector", "received_by").order_by("-pk")
+    manager = is_manager(request.user)
+    if not manager:
+        history = history.filter(collector=request.user)
+    from django.core.paginator import Paginator
+    return render(request, "rent/custody.html", {"receipts": receipts, "expected": sum((p.amount for p in receipts), Decimal("0")), "history": Paginator(history, 25).get_page(request.GET.get("page")), "manager": manager})
+
+@login_required
+@require_POST
+def submit(request):
+    guard(request)
+    form = AmountForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Enter a valid declared amount and note.")
+        return redirect("cash-custody")
+    try:
+        with transaction.atomic():
+            ids = request.POST.getlist("receipt")
+            if not ids or any(not x.isdecimal() for x in ids):
+                raise ValueError("Select valid cash receipts.")
+            receipts = list(available(request.user).filter(pk__in=ids).select_for_update(of=("self",)))
+            if len(receipts) != len(set(ids)):
+                raise ValueError("One or more receipts are no longer available.")
+            expected = sum((p.amount for p in receipts), Decimal("0"))
+            declared = form.cleaned_data["amount"]
+            note = form.cleaned_data["note"].strip()
+            if expected != declared and not note:
+                raise ValueError("Explain the difference between expected and declared cash.")
+            handover = CashHandover.objects.create(collector=request.user, expected=expected, declared=declared, note=note)
+            CashHandoverItem.objects.bulk_create([CashHandoverItem(handover=handover, payment=p, amount=p.amount) for p in receipts])
+    except (ValueError, IntegrityError) as exc:
+        messages.error(request, str(exc) if isinstance(exc, ValueError) else "Receipts already submitted. Refresh and try again.")
+    else:
+        messages.success(request, "Cash handover submitted for independent confirmation.")
+    return redirect("cash-custody")
+
+@login_required
+@require_POST
+def receive(request, pk):
+    guard(request)
+    if not is_manager(request.user):
+        raise PermissionDenied
+    form = AmountForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Enter a valid counted amount.")
+        return redirect("cash-custody")
+    with transaction.atomic():
+        handover = get_object_or_404(CashHandover.objects.select_for_update(), pk=pk)
+        if handover.collector_id == request.user.pk:
+            raise PermissionDenied
+        if handover.received_at:
+            messages.warning(request, "Handover already confirmed.")
+            return redirect("cash-custody")
+        counted = form.cleaned_data["amount"]
+        note = form.cleaned_data["note"].strip()
+        if (counted != handover.expected or counted != handover.declared) and not note:
+            messages.error(request, "Explain the cash discrepancy before confirming.")
+            return redirect("cash-custody")
+        handover.counted = counted
+        handover.reconciliation_note = note
+        handover.received_by = request.user
+        handover.received_at = timezone.now()
+        handover.save(update_fields=["counted", "reconciliation_note", "received_by", "received_at", "updated_at"])
+    messages.success(request, "Cash count recorded. Tenant payment verification remains separate.")
+    return redirect("cash-custody")

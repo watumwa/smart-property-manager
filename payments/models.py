@@ -208,3 +208,25 @@ class CollectionAttempt(TimeStampedModel):
 class CashSubmission(models.Model):
     key = models.UUIDField(primary_key=True)
     payment = models.OneToOneField(Payment, on_delete=models.PROTECT)
+
+
+class CashHandover(TimeStampedModel):
+    collector = models.ForeignKey("auth.User", on_delete=models.PROTECT, related_name="cash_handovers")
+    expected = models.DecimalField(max_digits=14, decimal_places=2)
+    declared = models.DecimalField(max_digits=14, decimal_places=2)
+    counted = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    received_by = models.ForeignKey("auth.User", on_delete=models.PROTECT, null=True, blank=True, related_name="received_cash_handovers")
+    received_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=255, blank=True)
+    reconciliation_note = models.CharField(max_length=255, blank=True)
+    payments = models.ManyToManyField(Payment, through="CashHandoverItem", related_name="cash_handovers")
+
+    @property
+    def discrepancy(self):
+        return None if self.counted is None else self.counted - self.expected
+
+
+class CashHandoverItem(models.Model):
+    handover = models.ForeignKey(CashHandover, on_delete=models.PROTECT, related_name="items")
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="handover_item")
+    amount = models.DecimalField(max_digits=14, decimal_places=2)

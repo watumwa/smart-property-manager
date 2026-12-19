@@ -1,7 +1,10 @@
 from django.urls import path
-from . import views
+from . import views, custody
 
 urlpatterns = [
+    path('cash/custody/', custody.centre, name='cash-custody'),
+    path('cash/handover/', custody.submit, name='cash-handover-submit'),
+    path('cash/handover/<int:pk>/receive/', custody.receive, name='cash-handover-receive'),
     path("", views.payment_list, name="payment-list"),
     path("cash/record/", views.record_cash, name="record-cash-payment"),
     path("import/", views.import_statement, name="import-statement"),

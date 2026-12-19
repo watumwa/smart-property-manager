@@ -9,7 +9,7 @@
   </div>
 </div>
 
-<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Payment sections"><a class="btn btn-primary" href="#cash"><i class="bi bi-cash me-2"></i>Record cash</a><a class="btn btn-light border" href="#payment-register">Payment register</a>{% if can_manage %}<a class="btn btn-light border" href="#bank-import">Bank import</a>{% endif %}</nav>
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Payment sections"><a class="btn btn-primary" href="#cash"><i class="bi bi-cash me-2"></i>Record cash</a><a class="btn btn-light border" href="#payment-register">Payment register</a><a class="btn btn-light border" href="{% url 'cash-custody' %}"><i class="bi bi-wallet2 me-2"></i>Cash custody</a>{% if can_manage %}<a class="btn btn-light border" href="#bank-import">Bank import</a>{% endif %}</nav>
 <div class="row g-3 mb-4">
   <div class="col-md-4">
     <div class="spm-card spm-stat">
