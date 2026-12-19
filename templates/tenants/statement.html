@@ -9,13 +9,14 @@
   </div>
   <a class="btn btn-light border" href="{% url 'tenant-list' %}"><i class="bi bi-arrow-left me-2"></i>Tenants</a>
 </div>
+{% include "tenants/actions.html" %}
 
 <div class="row g-3 mb-4">
-  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Rent charged</div><div class="spm-stat-value">UGX {{ rent_total|floatformat:0 }}</div></div></div>
-  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Late fees</div><div class="spm-stat-value">UGX {{ late_fee_total|floatformat:0 }}</div></div></div>
-  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Verified payments</div><div class="spm-stat-value">UGX {{ verified_total|floatformat:0 }}</div></div></div>
-  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Outstanding</div><div class="spm-stat-value">UGX {{ outstanding_total|floatformat:0 }}</div></div></div>
-  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Advance credit</div><div class="spm-stat-value">UGX {{ credit_total|floatformat:0 }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Rent charged</div><div class="spm-stat-value">UGX {{ rent_total|floatformat:"2g" }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Late fees</div><div class="spm-stat-value">UGX {{ late_fee_total|floatformat:"2g" }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Verified payments</div><div class="spm-stat-value">UGX {{ verified_total|floatformat:"2g" }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Outstanding</div><div class="spm-stat-value">UGX {{ outstanding_total|floatformat:"2g" }}</div></div></div>
+  <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Advance credit</div><div class="spm-stat-value">UGX {{ credit_total|floatformat:"2g" }}</div></div></div>
 </div>
 
 <section class="spm-card overflow-hidden mb-4">
@@ -28,10 +29,10 @@
         <tr>
           <td>{{ charge.period_start|date:"d M Y" }} – {{ charge.period_end|date:"d M Y" }}</td>
           <td>{{ charge.due_date|date:"d M Y" }}<div class="small text-secondary">Grace through {{ charge.grace_deadline|date:"d M Y" }}</div></td>
-          <td>UGX {{ charge.amount|floatformat:0 }}</td>
-          <td>UGX {{ charge.amount_paid|floatformat:0 }}</td>
-          <td>UGX {{ charge.late_fee_total|floatformat:0 }}<div class="small text-secondary">Balance UGX {{ charge.late_fee_balance|floatformat:0 }}</div></td>
-          <td class="fw-bold">UGX {{ charge.total_balance|floatformat:0 }}</td>
+          <td>UGX {{ charge.amount|floatformat:"2g" }}</td>
+          <td>UGX {{ charge.amount_paid|floatformat:"2g" }}</td>
+          <td>UGX {{ charge.late_fee_total|floatformat:"2g" }}<div class="small text-secondary">Balance UGX {{ charge.late_fee_balance|floatformat:"2g" }}</div></td>
+          <td class="fw-bold">UGX {{ charge.total_balance|floatformat:"2g" }}</td>
           <td>{{ charge.get_status_display }}</td>
         </tr>
         {% empty %}
@@ -53,12 +54,16 @@
           <td>{{ payment.payment_date|date:"d M Y, H:i" }}</td>
           <td class="fw-semibold">{{ payment.display_reference }}</td>
           <td>{{ payment.get_method_display }}</td>
-          <td>UGX {{ payment.amount|floatformat:0 }}</td>
-          <td>UGX {{ payment.allocated_amount|floatformat:0 }}</td>
-          <td>UGX {{ payment.unallocated_amount|floatformat:0 }}</td>
+          <td>UGX {{ payment.amount|floatformat:"2g" }}</td>
+          <td>UGX {{ payment.allocated_amount|floatformat:"2g" }}</td>
+          <td>{% if payment.status == "VERIFIED" %}UGX {{ payment.unallocated_amount|floatformat:"2g" }}{% else %}—{% endif %}</td>
           <td>{{ payment.get_status_display }}</td>
           <td>{% if payment.status == "VERIFIED" %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'payment-receipt' payment.pk %}">Receipt</a>{% endif %}</td>
         </tr>
+        {% if manager and payment.status == 'VERIFIED' or manager and payment.status == 'PENDING' %}
+        <tr class="no-print"><td colspan="8"><details><summary>Correct {{ payment.display_reference }}</summary>
+        <form class="d-flex gap-2" method="post" action="{% url 'lease-change' tenancy.pk %}">{% csrf_token %}<input type="hidden" name="target" value="{{ payment.pk }}"><input name="reason" required maxlength="255" aria-label="Correction reason" placeholder="Reason for correction">
+        {% if payment.status == 'VERIFIED' %}<button name="action" value="REVERSE" class="btn btn-outline-danger">Reverse</button>{% else %}<button name="action" value="REJECT" class="btn btn-outline-danger">Reject</button>{% endif %}</form></details></td></tr>{% endif %}
         {% empty %}
         <tr><td colspan="8" class="text-center text-secondary py-4">No payments recorded.</td></tr>
         {% endfor %}

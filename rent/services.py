@@ -27,37 +27,18 @@ def generate_charge_for_tenancy(tenancy, billing_month):
     billing_month = billing_month.replace(day=1)
     if not tenancy.start_date or tenancy.status != "ACTIVE":
         return None, False
-    due_date = safe_due_date(
-        billing_month.year,
-        billing_month.month,
-        tenancy.due_day or tenancy.start_date.day,
-    )
-    if due_date < tenancy.start_date:
-        return None, False
-    if tenancy.end_date and due_date > tenancy.end_date:
-        return None, False
+    from .periods import period
 
-    following_due_date = next_month_date(
-        due_date,
-        tenancy.due_day or tenancy.start_date.day,
-    )
-    period_end = following_due_date - timedelta(days=1)
-    if tenancy.end_date:
-        period_end = min(period_end, tenancy.end_date)
-
+    tenancy = Tenancy.objects.select_for_update().get(pk=tenancy.pk)
+    if tenancy.status != "ACTIVE" or not tenancy.start_date:
+        return None, False
+    if tenancy.recovery_from and billing_month < tenancy.recovery_from:
+        return None, False
+    values = period(tenancy, billing_month)
+    if not values:
+        return None, False
     charge, was_created = RentCharge.objects.get_or_create(
-        tenancy=tenancy,
-        billing_month=billing_month,
-        defaults={
-            "period_start": due_date,
-            "period_end": period_end,
-            "amount": tenancy.monthly_rent,
-            "due_date": due_date,
-            "grace_days_snapshot": tenancy.grace_days,
-            "penalties_enabled_snapshot": tenancy.penalties_enabled,
-            "daily_late_fee_snapshot": tenancy.daily_late_fee,
-            "late_fee_cap_snapshot": tenancy.late_fee_cap,
-        },
+        tenancy=tenancy, billing_month=billing_month, defaults=values
     )
 
     # Apply verified advance payments only after the new charge exists.
@@ -85,13 +66,10 @@ def generate_monthly_charges(billing_month=None):
 
 
 def _principal_paid_before(charge, assessment_date):
-    return (
-        charge.allocations.filter(
-            payment__status="VERIFIED",
-            payment__payment_date__date__lt=assessment_date,
-        ).aggregate(value=models.Sum("allocated_amount"))["value"]
-        or Decimal("0.00")
-    )
+    return charge.allocations.filter(
+        payment__status="VERIFIED",
+        payment__payment_date__date__lt=assessment_date,
+    ).aggregate(value=models.Sum("allocated_amount"))["value"] or Decimal("0.00")
 
 
 def principal_outstanding_on_late_day(charge, assessment_date):
@@ -140,7 +118,7 @@ def reconcile_late_fees_for_charge(charge):
 
 
 @transaction.atomic
-def assess_late_fees(as_of_date=None):
+def assess_late_fees(as_of_date=None, tenancy=None):
     """Post at most one fee per charge/day and safely backfill missed days."""
     as_of_date = as_of_date or timezone.localdate()
     created = []
@@ -153,20 +131,35 @@ def assess_late_fees(as_of_date=None):
             due_date__lt=as_of_date,
         )
     )
-    for charge in charges:
+    if tenancy:
+        charges = charges.filter(tenancy=tenancy)
+    for charge in charges.order_by("tenancy_id", "pk"):
+        cutoff = min(as_of_date, charge.tenancy.end_date or as_of_date)
         first_penalty_date = charge.grace_deadline + timedelta(days=1)
         if first_penalty_date > as_of_date:
             continue
 
-        active_total = charge.late_fee_total
+        active_total = charge.late_fee_assessments.exclude(status="REVERSED").aggregate(
+            total=models.Sum("amount")
+        )["total"] or Decimal(0)
+        assessed = set(
+            charge.late_fee_assessments.values_list("assessment_date", flat=True)
+        )
+        receipts = list(
+            charge.allocations.filter(
+                payment__status="VERIFIED", payment__payment_date__isnull=False
+            )
+            .values_list("payment__payment_date", "allocated_amount")
+            .order_by("-payment__payment_date")
+        )
+        principal = charge.amount
         assessment_date = first_penalty_date
-        while assessment_date <= as_of_date:
-            if charge.late_fee_assessments.filter(
-                assessment_date=assessment_date
-            ).exists():
-                assessment_date += timedelta(days=1)
-                continue
-            if principal_outstanding_on_late_day(charge, assessment_date) <= 0:
+        while assessment_date <= cutoff:
+            while receipts and timezone.localdate(receipts[-1][0]) < assessment_date:
+                principal -= receipts.pop()[1]
+            if principal <= 0:
+                break
+            if assessment_date in assessed:
                 assessment_date += timedelta(days=1)
                 continue
 

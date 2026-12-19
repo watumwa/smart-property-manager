@@ -15,7 +15,6 @@ from tenants.models import Tenancy
 
 from .models import BankTransaction, Payment, PaymentAllocation
 
-
 REQUIRED_STATEMENT_COLUMNS = {
     "reference",
     "transaction_date",
@@ -39,6 +38,12 @@ def _parse_amount(value):
         amount = Decimal(str(value).replace(",", "").strip())
     except (InvalidOperation, AttributeError) as exc:
         raise ValueError("amount must be a valid number") from exc
+    if (
+        not amount.is_finite()
+        or abs(amount) >= Decimal("1000000000000")
+        or amount != amount.quantize(Decimal("0.01"))
+    ):
+        raise ValueError("Enter a valid amount with up to two decimal places")
     if amount <= 0:
         raise ValueError("amount must be greater than zero")
     return amount
@@ -55,9 +60,11 @@ def import_equity_statement_row(row):
     amount = _parse_amount(row.get("amount", ""))
     narrative = str(row.get("narrative", "")).strip()
 
-    existing = BankTransaction.objects.select_for_update().filter(
-        bank_reference=reference
-    ).first()
+    existing = (
+        BankTransaction.objects.select_for_update()
+        .filter(bank_reference=reference)
+        .first()
+    )
     if existing:
         same_transaction = (
             existing.transaction_date == transaction_date
@@ -116,24 +123,26 @@ def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
         raise ValueError("This bank transaction is already matched")
     if bank_transaction.reconciliation_status != "UNMATCHED":
         raise ValueError("Only unmatched bank transactions can be matched")
-    if tenancy.status != "ACTIVE":
-        raise ValueError("Payments can only be matched to an active tenancy")
+    if tenancy.status not in ("ACTIVE", "ENDED"):
+        raise ValueError("Select an active or ended tenancy")
 
-    payment = Payment.objects.select_for_update().filter(
-        bank_reference=bank_transaction.bank_reference
-    ).first()
+    payment = (
+        Payment.objects.select_for_update()
+        .filter(bank_reference=bank_transaction.bank_reference)
+        .first()
+    )
     if payment:
         if (
             payment.tenancy_id != tenancy.pk
             or payment.amount != bank_transaction.amount
             or payment.status != "PENDING"
         ):
-            raise ValueError(
-                "An incompatible payment already uses this bank reference"
-            )
-        if BankTransaction.objects.filter(matched_payment=payment).exclude(
-            pk=bank_transaction.pk
-        ).exists():
+            raise ValueError("An incompatible payment already uses this bank reference")
+        if (
+            BankTransaction.objects.filter(matched_payment=payment)
+            .exclude(pk=bank_transaction.pk)
+            .exists()
+        ):
             raise ValueError("This payment is already backed by another transaction")
     else:
         payment = Payment.objects.create(
@@ -190,9 +199,7 @@ def import_equity_statement(uploaded_file, user=None):
     headers = {header.strip() for header in (reader.fieldnames or []) if header}
     missing = REQUIRED_STATEMENT_COLUMNS - headers
     if missing:
-        raise ValueError(
-            "Missing CSV column(s): " + ", ".join(sorted(missing))
-        )
+        raise ValueError("Missing CSV column(s): " + ", ".join(sorted(missing)))
     reader.fieldnames = [header.strip() for header in reader.fieldnames]
 
     created_count = 0
@@ -248,8 +255,8 @@ def record_cash_payment(
     tenancy = Tenancy.objects.select_related("tenant", "unit__property").get(
         pk=tenancy.pk
     )
-    if tenancy.status != "ACTIVE":
-        raise ValueError("Cash can only be recorded for an active tenancy")
+    if tenancy.status not in ("ACTIVE", "ENDED"):
+        raise ValueError("Cash can only be recorded for an active or ended tenancy")
     amount = _parse_amount(amount)
     if not payment_date:
         raise ValueError("Payment date is required")
@@ -329,9 +336,12 @@ def _allocate_to_outstanding_account(payment):
 
 @transaction.atomic
 def verify_and_allocate(payment, user):
-    payment = Payment.objects.select_for_update().select_related(
-        "tenancy__unit__property"
-    ).get(pk=payment.pk)
+    Tenancy.objects.select_for_update().get(pk=payment.tenancy_id)
+    payment = (
+        Payment.objects.select_for_update()
+        .select_related("tenancy__unit__property")
+        .get(pk=payment.pk)
+    )
     if payment.status == "VERIFIED":
         return payment
     if payment.status != "PENDING":
@@ -364,7 +374,14 @@ def verify_and_allocate(payment, user):
     payment.verified_at = timezone.now()
     payment.verified_by = user
     payment.save(update_fields=["status", "verified_at", "verified_by", "updated_at"])
-    _allocate_to_outstanding_account(payment)
+    if Payment.objects.filter(
+        tenancy=payment.tenancy,
+        status="VERIFIED",
+        payment_date__gt=payment.payment_date,
+    ).exists():
+        rebuild_allocations(payment.tenancy, user)
+    else:
+        _allocate_to_outstanding_account(payment)
     if bank_transaction:
         bank_transaction.reconciliation_status = "RECONCILED"
         bank_transaction.save(update_fields=["reconciliation_status", "updated_at"])
@@ -386,10 +403,69 @@ def verify_and_allocate(payment, user):
 
 @transaction.atomic
 def allocate_available_credit(tenancy):
-    payments = Payment.objects.select_for_update().filter(
-        tenancy=tenancy,
-        status="VERIFIED",
-    ).order_by("payment_date", "id")
+    Tenancy.objects.select_for_update().get(pk=tenancy.pk)
+    payments = (
+        Payment.objects.select_for_update()
+        .filter(
+            tenancy=tenancy,
+            status="VERIFIED",
+        )
+        .order_by("payment_date", "id")
+    )
     for payment in payments:
         if payment.unallocated_amount > 0:
             _allocate_to_outstanding_account(payment)
+
+
+@transaction.atomic
+def rebuild_allocations(tenancy, user, restore=False):
+    """Replay in receipt order while retaining all previous allocation rows."""
+    from rent.services import principal_outstanding_on_late_day
+
+    tenancy = Tenancy.objects.select_for_update().get(pk=tenancy.pk)
+    charges = list(tenancy.rent_charges.select_for_update().order_by("due_date", "pk"))
+    changed = PaymentAllocation.objects.filter(payment__tenancy=tenancy).update(
+        retired_at=timezone.now()
+    )
+    payments = list(
+        tenancy.payments.select_for_update()
+        .filter(status="VERIFIED")
+        .order_by("payment_date", "pk")
+    )
+    for payment in payments:
+        _allocate_payment(payment, charges, "rent_charge")
+    for charge in charges:
+        reconcile_late_fees_for_charge(charge)
+        if restore:
+            for fee in charge.late_fee_assessments.filter(
+                status="REVERSED",
+                change_reason="Automatically reversed after an earlier payment was verified.",
+            ):
+                if principal_outstanding_on_late_day(charge, fee.assessment_date) > 0:
+                    fee.status = "ACTIVE"
+                    fee.changed_at = timezone.now()
+                    fee.changed_by = user
+                    fee.change_reason = "Reinstated after payment reversal"
+                    fee.save()
+                    AuditLog.objects.create(
+                        user=user,
+                        action="RESTORE_FEE",
+                        model_name="LateFeeAssessment",
+                        record_id=str(fee.pk),
+                    )
+        charge.refresh_status()
+    for payment in payments:
+        _allocate_payment(
+            payment,
+            LateFeeAssessment.objects.filter(
+                rent_charge__tenancy=tenancy, status="ACTIVE"
+            ).order_by("assessment_date", "pk"),
+            "late_fee",
+        )
+    AuditLog.objects.create(
+        user=user,
+        action="REALLOCATE",
+        model_name="Tenancy",
+        record_id=str(tenancy.pk),
+        details={"retired": changed},
+    )

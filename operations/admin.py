@@ -1,7 +1,24 @@
 from django.contrib import admin
-from .models import UtilityBill,MaintenanceRequest,Expense,AuditLog
+
+from core.admin import LedgerAdmin
+
+from .models import AuditLog, Expense, MaintenanceRequest, UtilityBill
+
 admin.site.register(UtilityBill)
 admin.site.register(MaintenanceRequest)
 admin.site.register(Expense)
+
+
 @admin.register(AuditLog)
-class AuditLogAdmin(admin.ModelAdmin): list_display=("created_at","user","action","model_name","record_id"); readonly_fields=("created_at","updated_at","user","action","model_name","record_id","details","ip_address")
+class AuditLogAdmin(LedgerAdmin):
+    list_display = ("created_at", "user", "action", "model_name", "record_id")
+    readonly_fields = (
+        "created_at",
+        "updated_at",
+        "user",
+        "action",
+        "model_name",
+        "record_id",
+        "details",
+        "ip_address",
+    )

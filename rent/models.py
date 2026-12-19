@@ -57,10 +57,9 @@ class RentCharge(TimeStampedModel):
 
     @property
     def amount_paid(self):
-        return (
-            self.allocations.aggregate(value=models.Sum("allocated_amount"))["value"]
-            or Decimal("0.00")
-        )
+        return self.allocations.aggregate(value=models.Sum("allocated_amount"))[
+            "value"
+        ] or Decimal("0.00")
 
     @property
     def balance(self):
@@ -72,21 +71,18 @@ class RentCharge(TimeStampedModel):
 
     @property
     def late_fee_total(self):
-        return (
-            self.late_fee_assessments.filter(status="ACTIVE").aggregate(
-                value=models.Sum("amount")
-            )["value"]
-            or Decimal("0.00")
-        )
+        return self.late_fee_assessments.filter(status="ACTIVE").aggregate(
+            value=models.Sum("amount")
+        )["value"] or Decimal("0.00")
 
     @property
     def late_fee_paid(self):
-        return (
-            self.late_fee_assessments.filter(status="ACTIVE").aggregate(
-                value=models.Sum("allocations__allocated_amount")
-            )["value"]
-            or Decimal("0.00")
-        )
+        return self.late_fee_assessments.filter(status="ACTIVE").aggregate(
+            value=models.Sum(
+                "allocations__allocated_amount",
+                filter=models.Q(allocations__retired_at__isnull=True),
+            )
+        )["value"] or Decimal("0.00")
 
     @property
     def late_fee_balance(self):
@@ -168,10 +164,9 @@ class LateFeeAssessment(TimeStampedModel):
 
     @property
     def amount_paid(self):
-        return (
-            self.allocations.aggregate(value=models.Sum("allocated_amount"))["value"]
-            or Decimal("0.00")
-        )
+        return self.allocations.aggregate(value=models.Sum("allocated_amount"))[
+            "value"
+        ] or Decimal("0.00")
 
     @property
     def balance(self):

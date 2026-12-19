@@ -78,17 +78,25 @@ class Payment(TimeStampedModel):
 
     @property
     def allocated_amount(self):
-        return (
-            self.allocations.aggregate(total=models.Sum("allocated_amount"))["total"]
-            or Decimal("0.00")
-        )
+        return self.allocations.aggregate(total=models.Sum("allocated_amount"))[
+            "total"
+        ] or Decimal("0.00")
 
     @property
     def unallocated_amount(self):
         return self.amount - self.allocated_amount
 
 
+class CurrentAllocations(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(retired_at__isnull=True)
+
+
 class PaymentAllocation(TimeStampedModel):
+    objects = CurrentAllocations()
+    history = models.Manager()
+    retired_at = models.DateTimeField(null=True, editable=False)
+
     payment = models.ForeignKey(
         Payment,
         on_delete=models.PROTECT,
@@ -125,12 +133,12 @@ class PaymentAllocation(TimeStampedModel):
             ),
             models.UniqueConstraint(
                 fields=["payment", "rent_charge"],
-                condition=Q(rent_charge__isnull=False),
+                condition=Q(rent_charge__isnull=False, retired_at__isnull=True),
                 name="unique_payment_rent_allocation",
             ),
             models.UniqueConstraint(
                 fields=["payment", "late_fee"],
-                condition=Q(late_fee__isnull=False),
+                condition=Q(late_fee__isnull=False, retired_at__isnull=True),
                 name="unique_payment_late_fee_allocation",
             ),
         ]

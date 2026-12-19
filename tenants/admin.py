@@ -1,8 +1,14 @@
 from django.contrib import admin
-from .models import Tenant,Tenancy
+
+from core.admin import LedgerAdmin
+
+from .models import Tenancy, Tenant
+
 admin.site.register(Tenant)
+
+
 @admin.register(Tenancy)
-class TenancyAdmin(admin.ModelAdmin):
+class TenancyAdmin(LedgerAdmin):
     list_display = (
         "tenant",
         "unit",

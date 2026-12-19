@@ -1,10 +1,12 @@
 from django.contrib import admin
 
+from core.admin import LedgerAdmin
+
 from .models import LateFeeAssessment, ManagementFee, RentCharge
 
 
 @admin.register(RentCharge)
-class RentChargeAdmin(admin.ModelAdmin):
+class RentChargeAdmin(LedgerAdmin):
     list_display = (
         "tenancy",
         "billing_month",
@@ -16,7 +18,7 @@ class RentChargeAdmin(admin.ModelAdmin):
 
 
 @admin.register(LateFeeAssessment)
-class LateFeeAssessmentAdmin(admin.ModelAdmin):
+class LateFeeAssessmentAdmin(LedgerAdmin):
     list_display = ("rent_charge", "assessment_date", "amount", "status")
     list_filter = ("status", "assessment_date")
     readonly_fields = (

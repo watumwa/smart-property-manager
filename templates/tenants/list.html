@@ -8,8 +8,8 @@
     <p class="spm-subtitle">View tenant contact details and the units linked to each tenancy.</p>
   </div>
   <div class="d-flex gap-2">
-    <a class="btn btn-outline-primary" href="tenancies/new/"><i class="bi bi-house-add me-2"></i>Create tenancy</a>
-    <a class="btn btn-primary" href="new/"><i class="bi bi-person-plus me-2"></i>Add tenant</a>
+    <a class="btn btn-outline-primary" href="tenancies/new/"><i class="bi bi-house-add me-2"></i>Existing tenant</a>
+    <a class="btn btn-primary" href="new/"><i class="bi bi-person-plus me-2"></i>Register move-in</a>
   </div>
 </div>
 
@@ -30,7 +30,7 @@
             <td>{{ t.email|default:"—" }}</td>
             <td><span class="fw-semibold">{{ tenancy.unit.property.name }}</span><div class="small text-secondary">Unit {{ tenancy.unit.unit_number }}</div></td>
             <td><code>{{ tenancy.payment_reference|default:"Pending" }}</code></td>
-            <td>UGX {{ tenancy.monthly_rent|floatformat:0 }}</td>
+            <td>UGX {{ tenancy.current_rent|floatformat:0 }}</td>
             <td>
               {% if tenancy.status == "ACTIVE" %}<span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Active</span>
               {% elif tenancy.status == "PENDING" %}<span class="badge rounded-pill text-bg-warning-subtle text-warning-emphasis">Pending</span>

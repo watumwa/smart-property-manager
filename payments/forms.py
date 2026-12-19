@@ -28,7 +28,7 @@ class TransactionMatchForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["tenancy"].queryset = (
             Tenancy.objects.filter(
-                status="ACTIVE",
+                status__in=("ACTIVE", "ENDED"),
                 unit__property__in=properties,
             )
             .select_related("tenant", "unit__property")
@@ -72,7 +72,7 @@ class CashPaymentForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["tenancy"].queryset = (
             Tenancy.objects.filter(
-                status="ACTIVE",
+                status__in=("ACTIVE", "ENDED"),
                 unit__property__in=properties,
             )
             .select_related("tenant", "unit__property")

@@ -1,9 +1,12 @@
 from django.contrib import admin
+
+from core.admin import LedgerAdmin
+
 from .models import BankTransaction, Payment, PaymentAllocation
 
 
 @admin.register(Payment)
-class PaymentAdmin(admin.ModelAdmin):
+class PaymentAdmin(LedgerAdmin):
     list_display = (
         "display_reference",
         "tenancy",
@@ -38,7 +41,7 @@ class PaymentAdmin(admin.ModelAdmin):
 
 
 @admin.register(PaymentAllocation)
-class PaymentAllocationAdmin(admin.ModelAdmin):
+class PaymentAllocationAdmin(LedgerAdmin):
     list_display = ("payment", "rent_charge", "late_fee", "allocated_amount")
     readonly_fields = (
         "payment",
@@ -57,7 +60,7 @@ class PaymentAllocationAdmin(admin.ModelAdmin):
 
 
 @admin.register(BankTransaction)
-class BankTransactionAdmin(admin.ModelAdmin):
+class BankTransactionAdmin(LedgerAdmin):
     list_display = (
         "bank_reference",
         "transaction_date",

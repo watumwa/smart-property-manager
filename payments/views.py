@@ -31,9 +31,9 @@ def payment_list(request):
         .filter(tenancy__unit__property__in=allowed_properties)
         .order_by("-created_at")
     )
-    verified_total = payments.filter(status="VERIFIED").aggregate(
-        total=Sum("amount")
-    )["total"] or Decimal("0.00")
+    verified_total = payments.filter(status="VERIFIED").aggregate(total=Sum("amount"))[
+        "total"
+    ] or Decimal("0.00")
 
     can_manage = is_manager(request.user)
     unmatched_transactions = BankTransaction.objects.none()
@@ -45,7 +45,7 @@ def payment_list(request):
         ).order_by("transaction_date", "id")
         matchable_tenancies = (
             Tenancy.objects.filter(
-                status="ACTIVE",
+                status__in=("ACTIVE", "ENDED"),
                 payment_reference__isnull=False,
                 unit__property__in=allowed_properties,
             )
@@ -64,7 +64,10 @@ def payment_list(request):
             "unmatched_count": unmatched_transactions.count(),
             "matchable_tenancies": matchable_tenancies,
             "statement_form": StatementUploadForm(),
-            "cash_form": CashPaymentForm(properties=allowed_properties),
+            "cash_form": CashPaymentForm(
+                properties=allowed_properties,
+                initial={"tenancy": request.GET.get("lease")},
+            ),
             "can_manage": can_manage,
         },
     )
@@ -112,11 +115,7 @@ def import_statement(request):
     if not form.is_valid():
         messages.error(
             request,
-            " ".join(
-                error
-                for errors in form.errors.values()
-                for error in errors
-            ),
+            " ".join(error for errors in form.errors.values() for error in errors),
         )
         return redirect("payment-list")
 

@@ -15,6 +15,31 @@ Django foundation for managing one landlord's portfolio of up to 10 properties a
 - Responsive starter pages for dashboard, properties, tenants, rent register and payment verification.
 - Management command to generate monthly rent charges.
 
+## Upgrading an existing installation
+
+Stop scheduled jobs and back up the database first. Restore the backup to a test database and run these commands against that copy before rollout.
+
+```bash
+python manage.py check_tenancies
+python manage.py migrate --plan
+python manage.py migrate
+python manage.py check
+python manage.py test
+python manage.py generate_rent --dry-run
+```
+
+Resolve duplicate active units before migrating. The two 0004 migrations change schema without posting payments, rent or penalties. Review balances and the dry run before restarting workers. A dry run of rent generation does not preview penalties. Use a superuser or an active MANAGER profile for portfolio management. Django staff status alone no longer grants manager access. Assign other staff to properties. Financial admin records are read-only for superusers.
+
+### Operating guide
+
+- Register a move-in with the actual date. Activation posts every started period since move-in, so only use this workflow for agreements without earlier paid history. Only managers can confirm earlier months. Cash awaits verification in Payments. Managers record deposits separately using unique receipt references.
+- Advance rent falls due at the period start. Arrears rent falls due the day after the period ends. A different fixed billing day requires an agreed first amount through the day before next month's anchor. Ordinary month-end dates clamp and then return to the original day.
+- Rent collection shows posted bills. Rent calendar also forecasts future periods before credit. Arrears lists open balances after grace. Open a tenant statement to print, reconcile deposits, waive unpaid daily fees, schedule a future rent rate, correct receipts or close the account.
+- Legacy agreements keep their existing billing day and current-month scheduling. On the statement, a manager may confirm recovery from a month after the last bill if all missing months share the same confirmed terms. This authorizes scheduled posting. Keep automated jobs paused during review. For mixed historic rates, reconcile separately before enabling recovery.
+- Rejection and reversal require a reason. Bank corrections release the transaction for matching. Reversals retain retired allocations and replay verified payments by receipt time. They do not issue external refunds. A waived fee still counts toward its period cap.
+- Exit requires a settled deposit and no pending receipts or future periods. The full final rent remains due. Fees stop after exit. Record subsequent arrears payments against the ended lease. Review any remaining credit separately.
+- Use synthetic data for acceptance testing. Confirm the final period, payment-day fee rule, post-exit treatment and caps with the client before live use. Run concurrency tests against PostgreSQL. Mobile money, automated SMS and direct bank connections remain separate work.
+
 ## 1. Requirements
 - Python 3.11 or newer
 - SQLite (included with Python) for local development
@@ -30,12 +55,12 @@ Copy-Item .env.example .env
 ```
 Edit `.env` with a strong secret key. The default `DB_ENGINE=sqlite` creates the local `db.sqlite3` file automatically. Then run:
 ```powershell
-python manage.py makemigrations
+python manage.py check_tenancies
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
-Open http://127.0.0.1:8000/ and sign in. Create the landlord first in `/admin/`, then add properties, units, tenants and tenancies.
+Open http://127.0.0.1:8000/ and sign in. Create the landlord first in `/admin/`, then add properties and vacant units. Use Tenants → Register move-in, or Existing tenant for a returning tenant.
 
 ## 3. Rent billing and daily penalties
 
@@ -93,11 +118,11 @@ The bank's official export format must still be obtained and mapped to these nor
 - Complete financial, privacy, security and user acceptance testing before real collections.
 
 ## 7. Known next engineering tasks
-1. Add database-level protection against overlapping active tenancies for a unit.
+1. Add historical overlap review for imported agreements and test concurrency on PostgreSQL.
 2. Extend property-level filtering to every new staff-facing endpoint and add automated permission tests.
 3. Implement notification templates, SMS provider adapter, deduplication and delivery logs.
 4. Map the official Equity Bank export to the normalized importer and add statement-import batch reports.
-5. Add controlled rejection, reversal and refund workflows without deleting financial records.
+5. Add provider refunds and settlement tracking. Internal reversals do not send money.
 6. Add double-entry accounting journal and controlled landlord remittance workflow.
 7. Add approval thresholds, management fee invoicing/payment tracking and landlord statements.
 

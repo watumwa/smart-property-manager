@@ -1,0 +1,22 @@
+<div class="spm-card p-4 mb-3">
+<div class="d-flex flex-wrap justify-content-between gap-2">
+<div><div class="spm-eyebrow">{{ tenancy.get_status_display }} · {{ tenancy.get_billing_mode_display }}</div>
+<strong>Move-in {{ tenancy.start_date|date:"d M Y" }} · Billing day {{ tenancy.due_day }} · {{ tenancy.grace_days }} grace days</strong>
+<p>Deposit held UGX {{ held|floatformat:"2g" }} of {{ tenancy.deposit_amount|floatformat:"2g" }}</p></div>
+<div class="no-print"><button onclick="window.print()" class="btn btn-outline-secondary">Print statement</button> <a href="/payments/?lease={{ tenancy.pk }}" class="btn btn-primary">Payments</a></div></div>
+{% for entry in entries %}<div class="small border-top py-2">{{ entry.created_at|date:"d M Y" }} · {{ entry.reference }} · {{ entry.get_kind_display }} UGX {{ entry.amount|floatformat:"2g" }} · {{ entry.reason }}</div>{% endfor %}
+{% for term in tenancy.terms.all %}<div class="small">From {{ term.effective_month|date:"M Y" }} · Rent UGX {{ term.monthly_rent|floatformat:"2g" }}</div>{% endfor %}
+{% if manager %}
+<details class="mt-3 no-print"><summary class="fw-semibold">Manage deposit, rent or move-out</summary>
+<form method="post" action="{% url 'lease-change' tenancy.pk %}" class="row g-2 mt-2">{% csrf_token %}
+<div class="col-md-4"><select name="action" aria-label="Account action"><option value="RECEIPT">Receive deposit</option><option value="REFUND">Refund deposit</option><option value="DEDUCTION">Deduct from deposit</option>{% if tenancy.status == 'ACTIVE' %}{% if not tenancy.recovery_from %}<option value="CUTOVER">Confirm missing periods at current terms</option>{% endif %}<option value="RATE">Schedule new monthly rent</option><option value="EXIT">End tenancy today</option>{% endif %}</select></div>
+<div class="col-md-4"><input name="amount" type="number" step=".01" min=".01" aria-label="Amount" placeholder="Amount in UGX"></div>
+<div class="col-md-4"><input name="reference" maxlength="80" aria-label="Deposit reference" placeholder="Unique deposit reference"></div>
+<div class="col-md-4"><label>Effective month for rent or recovery<input type="month" name="month"></label></div><div class="col-md-5"><input name="reason" required maxlength="255" placeholder="Reason" aria-label="Reason"></div>
+<div class="col-md-3"><button class="btn btn-primary">Apply change</button></div>
+<p class="small">{% if not tenancy.recovery_from %}Confirm recovery only after checking all missing periods use the current agreement. The next scheduled run will bill from that month inclusive. {% endif %}Move-out keeps the agreed full final charge and stops further fees at exit. Settle the deposit and pending receipts first.</p></form></details>
+{% endif %}
+</div>
+<details class="spm-card p-3 mb-3"><summary>Daily penalty history ({{ fees|length }})</summary>
+{% for f in fees %}<div class="border-top py-2">{{ f.assessment_date|date:"d M Y" }} · UGX {{ f.amount|floatformat:"2g" }} · {{ f.get_status_display }} {{ f.change_reason }}
+{% if manager and f.status == 'ACTIVE' and not f.amount_paid %}<form method="post" action="{% url 'lease-change' tenancy.pk %}" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="target" value="{{ f.pk }}"><input name="reason" required maxlength="255" aria-label="Waiver reason" placeholder="Reason for waiver"><button class="btn btn-outline-danger" name="action" value="WAIVE">Waive</button></form>{% endif %}</div>{% endfor %}</details>

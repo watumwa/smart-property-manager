@@ -38,7 +38,7 @@
     </div>
     <div class="col-md-6 text-md-end">
       <div class="small text-secondary mb-1">Amount received</div>
-      <div class="fw-bold fs-3">UGX {{ payment.amount|floatformat:0 }}</div>
+      <div class="fw-bold fs-3">UGX {{ payment.amount|floatformat:"2g" }}</div>
       <div class="small text-secondary">Reference: {{ payment.display_reference }}</div>
       {% if payment.payer_name %}<div class="small text-secondary">Payer: {{ payment.payer_name }}</div>{% endif %}
     </div>
@@ -57,14 +57,14 @@
           <td>Daily late fee</td>
           <td>{{ allocation.late_fee.assessment_date|date:"d M Y" }}</td>
           {% endif %}
-          <td class="text-end">UGX {{ allocation.allocated_amount|floatformat:0 }}</td>
+          <td class="text-end">UGX {{ allocation.allocated_amount|floatformat:"2g" }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="3" class="text-center text-secondary">Held as unallocated tenant credit.</td></tr>
         {% endfor %}
       </tbody>
       <tfoot>
-        <tr><th colspan="2">Unallocated credit</th><th class="text-end">UGX {{ payment.unallocated_amount|floatformat:0 }}</th></tr>
+        <tr><th colspan="2">Unallocated credit</th><th class="text-end">UGX {{ payment.unallocated_amount|floatformat:"2g" }}</th></tr>
       </tfoot>
     </table>
   </div>
