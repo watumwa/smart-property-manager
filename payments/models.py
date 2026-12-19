@@ -247,3 +247,10 @@ class CashBankDeposit(TimeStampedModel):
     bank_transaction = models.OneToOneField(BankTransaction, on_delete=models.PROTECT, null=True, blank=True)
     verified_by = models.ForeignKey("auth.User", on_delete=models.PROTECT, null=True, blank=True, related_name="verified_cash_deposits")
     verified_at = models.DateTimeField(null=True, blank=True)
+
+
+class ReceiptSMS(TimeStampedModel):
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="receipt_sms")
+    phone = models.CharField(max_length=13)
+    status = models.CharField(max_length=24, default="QUEUED")
+    sid = models.CharField(max_length=64, blank=True)

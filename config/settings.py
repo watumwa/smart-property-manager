@@ -155,3 +155,5 @@ UNFOLD = {
     },
     "SIDEBAR": {"show_search": True, "show_all_applications": True},
 }
+
+CELERY_BEAT_SCHEDULE["receipt-sms"] = {"task":"payments.receipt_delivery.deliver_receipts","schedule":60.0}

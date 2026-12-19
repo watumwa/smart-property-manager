@@ -27,6 +27,7 @@
   <div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-light border" onclick="printReceipt(58)">58mm</button><button type="button" class="btn btn-light border" onclick="printReceipt(80)">80mm</button><button type="button" class="btn btn-primary" onclick="printReceipt(0)"><i class="bi bi-printer me-2"></i>Print A4</button></div>
 </div>
 
+<div class="receipt-actions d-flex flex-wrap gap-2 mb-3">{% if whatsapp_url %}<a class="btn btn-outline-success" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp"></i> Share receipt via WhatsApp</a>{% endif %}{% if can_send_sms %}<form method="post" action="{% url 'receipt-sms' payment.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Queue SMS receipt</button></form>{% endif %}{% if not request.portal and payment.receipt_sms %}<span class="small align-self-center">SMS: {{ payment.receipt_sms.status }}</span>{% endif %}</div>
 <section id="receipt-document" class="spm-card p-4 p-lg-5 mx-auto" style="max-width:850px">
   <div class="d-flex flex-wrap justify-content-between gap-3 border-bottom pb-4 mb-4">
     <div>

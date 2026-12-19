@@ -40,3 +40,6 @@ def check_mobile():
                     f"mobile-review-{pk}",
                     "Payment confirmation delayed. Contact your manager before trying again.",
                 )
+
+# Register receipt delivery task during Celery autodiscovery.
+from .receipt_delivery import deliver_receipts

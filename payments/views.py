@@ -258,4 +258,33 @@ def payment_receipt(request, pk):
     if getattr(request, "collector", False) and (payment.recorded_by_id != request.user.pk or payment.method != "CASH"):
         from django.http import Http404
         raise Http404
-    return render(request, "rent/payment_receipt.html", {"payment": payment})
+    from core.providers import uganda
+    from urllib.parse import urlencode
+    from .receipt_delivery import receipt_text
+    phone = uganda(payment.tenancy.tenant.phone)
+    account = getattr(payment.tenancy, "portal", None)
+    consent = bool(phone and account and account.user.is_active and account.sms_phone == phone)
+    share = ""
+    if phone and not request.portal:
+        share = "https://wa.me/" + phone.lstrip("+") + "?" + urlencode({"text":receipt_text(payment)})
+    return render(request, "rent/payment_receipt.html", {"payment": payment, "whatsapp_url":share, "can_send_sms":consent and is_manager(request.user) and not request.portal})
+
+@login_required
+@require_POST
+def queue_receipt_sms(request, pk):
+    from core.providers import uganda
+    from tenants.tasks import enabled
+    from .models import ReceiptSMS
+    from django.core.exceptions import PermissionDenied
+    if request.portal or not is_manager(request.user):
+        raise PermissionDenied
+    p = get_object_or_404(Payment, pk=pk, status="VERIFIED")
+    phone = uganda(p.tenancy.tenant.phone)
+    account = getattr(p.tenancy,"portal",None)
+    if not enabled() or not phone or not account or not account.user.is_active or account.sms_phone != phone:
+        messages.error(request,"SMS unavailable: check provider configuration and tenant SMS consent.")
+    else:
+        item, created = ReceiptSMS.objects.get_or_create(payment=p, defaults={"phone":phone})
+        messages.info(request,"Receipt queued for SMS delivery." if created else f"SMS already recorded: {item.status}.")
+    return redirect("payment-receipt",pk=pk)
+
