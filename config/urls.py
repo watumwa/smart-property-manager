@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.auth.views import PasswordChangeDoneView, PasswordChangeView
 from django.urls import include, path
 
 from core.reports import reports
@@ -40,6 +41,17 @@ urlpatterns = [
     path("agreements/<int:pk>/file/", portal.agreement, name="tenant-file"),
     path("agreements/<int:pk>/access/", portal.access, name="portal-access"),
     path("admin/", admin.site.urls),
+    # Keep the rental workspace separate from the admin site's password templates.
+    path(
+        "accounts/password_change/",
+        PasswordChangeView.as_view(template_name="accounts/password.html"),
+        name="password_change",
+    ),
+    path(
+        "accounts/password_change/done/",
+        PasswordChangeDoneView.as_view(template_name="accounts/password.html"),
+        name="password_change_done",
+    ),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", dashboard, name="dashboard"),
     path("reports/", reports, name="reports"),
