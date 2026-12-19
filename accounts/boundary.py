@@ -3,7 +3,7 @@ from django.shortcuts import redirect
 
 class CollectorBoundary:
     """Restrict collector accounts at the resolved-view boundary."""
-    allowed = frozenset({"collector-workspace","cash-custody","cash-handover-submit","record-cash-payment","payment-receipt","logout","password_change","password_change_done","pwa-manifest","pwa-worker","pwa-icon","pwa-icon-192","pwa-icon-512","pwa-offline"})
+    allowed = frozenset({"collector-workspace","cash-sync","cash-custody","cash-handover-submit","record-cash-payment","payment-receipt","logout","password_change","password_change_done","pwa-manifest","pwa-worker","pwa-icon","pwa-icon-192","pwa-icon-512","pwa-offline"})
 
     def __init__(self, get_response):
         self.get_response = get_response

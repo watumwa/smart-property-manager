@@ -1,7 +1,8 @@
 from django.urls import path
-from . import views, custody
+from . import views, custody, offline
 
 urlpatterns = [
+    path('cash/sync/', offline.sync_cash, name='cash-sync'),
     path('<int:pk>/receipt/sms/', views.queue_receipt_sms, name='receipt-sms'),
     path('cash/workspace/', custody.workspace, name='collector-workspace'),
     path('cash/handover/<int:pk>/deposit/', custody.deposit, name='cash-deposit'),
