@@ -1,7 +1,6 @@
 from django.utils import timezone
 
-from rent.periods import period
-from rent.services import next_month_date
+from movein.services import coverage
 
 from .models import Notice, PortalAccount
 
@@ -19,22 +18,7 @@ def notify(lease_id, event, message):
 def upcoming(lease, today):
     if lease.status != "ACTIVE" or not lease.start_date:
         return None
-    month = today.replace(day=1)
-    dates = list(
-        lease.rent_charges.filter(due_date__gte=today).values_list(
-            "due_date", flat=True
-        )
-    )
-    for _ in range(3):
-        values = period(lease, month)
-        if (
-            values
-            and values["due_date"] >= today
-            and not lease.rent_charges.filter(billing_month=month).exists()
-        ):
-            dates.append(values["due_date"])
-        month = next_month_date(month, 1)
-    return min(dates, default=None)
+    return coverage(lease)["due"]
 
 
 def reminder_events(lease, today):

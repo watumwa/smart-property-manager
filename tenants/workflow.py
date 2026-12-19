@@ -21,6 +21,8 @@ from rent.periods import missing, snapshot
 from rent.services import assess_late_fees, generate_charge_for_tenancy
 
 from .forms import TenantForm
+from movein.models import MoveIn
+from movein.services import activate, coverage, settle
 from .models import DepositEntry, Tenancy, Tenant
 
 
@@ -35,6 +37,10 @@ def money(label, required=False):
 
 
 class Agreement(forms.ModelForm):
+    advance_months = forms.IntegerField(label="Rent periods requested upfront", min_value=1,
+                                       max_value=120, initial=1, required=False)
+    fee_label = forms.CharField(label="Additional fee description", max_length=100, required=False)
+    fee = money("Additional move-in fee")
     initial_cash = money("Rent cash received now (pending verification)")
     deposit_cash = money("Deposit received now (manager only)")
     deposit_ref = forms.CharField(
@@ -77,9 +83,9 @@ class Agreement(forms.ModelForm):
     def clean(self):
         data = super().clean()
         start = data.get("start_date")
-        if not start or start > timezone.localdate():
+        if not start:
             self.add_error(
-                "start_date", "Enter a confirmed move-in date on or before today."
+                "start_date", "Enter the confirmed move-in date."
             )
         elif (
             data.get("due_day")
@@ -96,6 +102,14 @@ class Agreement(forms.ModelForm):
             self.add_error("deposit_ref", "Enter the unique deposit receipt reference.")
         if not data.get("monthly_rent"):
             self.add_error("monthly_rent", "Enter a positive rent.")
+        months = data.get("advance_months") or 1
+        if data.get("fee") and not data.get("fee_label"):
+            self.add_error("fee_label", "Describe the additional fee.")
+        if start and data.get("end_date") and months > 1:
+            from rent.services import safe_due_date
+            year, offset = divmod(start.month + months - 2, 12)
+            if start.year + year > 9998 or safe_due_date(start.year + year, offset + 1, data.get("due_day") or start.day) > data["end_date"]:
+                self.add_error("advance_months", "Requested periods exceed the agreement.")
         return data
 
 
@@ -145,6 +159,7 @@ def onboard(request, existing=False):
             property__in=allowed, property__status="ACTIVE", status="VACANT"
         )
         .exclude(tenancies__status="ACTIVE")
+        .exclude(pk__in=Tenancy.objects.filter(status="PENDING", move_in__isnull=False).values("unit_id"))
         .select_related("property")
     )
     manager = is_manager(request.user)
@@ -160,7 +175,6 @@ def onboard(request, existing=False):
         form.fields["tenant"] = forms.ModelChoiceField(queryset=options)
     person_valid = existing or tenant.is_valid()
     form.fields["start_date"].required = True
-    form.fields["start_date"].widget.attrs["max"] = timezone.localdate().isoformat()
     if existing:
         form.order_fields(["tenant"])
     if form.is_valid() and person_valid:
@@ -168,7 +182,7 @@ def onboard(request, existing=False):
             with transaction.atomic():
                 unit = Unit.objects.select_for_update().get(pk=form.instance.unit_id)
                 start = form.instance.start_date
-                if start.year < 1900:
+                if not 1900 <= start.year <= 9988:
                     raise ValueError("Check the move-in year.")
                 if (
                     start.replace(day=1) < timezone.localdate().replace(day=1)
@@ -178,7 +192,7 @@ def onboard(request, existing=False):
                 if (
                     unit.status != "VACANT"
                     or unit.tenancies.filter(
-                        Q(status="ACTIVE") | Q(status="ENDED", end_date__gte=start)
+                        Q(status="ACTIVE") | Q(status="PENDING", move_in__isnull=False) | (Q(status="ENDED", end_date__gte=start) & ~Q(move_in__cancelled=True))
                     ).exists()
                 ):
                     raise ValueError(
@@ -188,13 +202,22 @@ def onboard(request, existing=False):
                 d = form.cleaned_data
                 lease.tenant = d["tenant"] if existing else tenant.save()
                 lease.recovery_from = start.replace(day=1)
+                scheduled = start > timezone.localdate()
+                if scheduled:
+                    lease.status = "PENDING"
                 lease.full_clean()
                 if "confirm" not in request.POST:
                     raise ValueError("Confirm the terms and all periods from move-in.")
                 lease.save()
                 snapshot(lease, lease.recovery_from, lease.monthly_rent)
-                unit.status = "OCCUPIED"
-                unit.save(update_fields=["status"])
+                months = d.get("advance_months") or 1
+                first = lease.first_amount if lease.first_amount is not None else lease.monthly_rent
+                MoveIn.objects.create(tenancy=lease, months=months,
+                    rent_target=first + (months - 1) * lease.monthly_rent,
+                    fee_label=d.get("fee_label", ""), fee=d.get("fee") or 0)
+                if not scheduled:
+                    unit.status = "OCCUPIED"
+                    unit.save(update_fields=["status"])
                 for month, _ in missing(lease, timezone.localdate()):
                     generate_charge_for_tenancy(lease, month)
                 if d.get("initial_cash"):
@@ -210,14 +233,14 @@ def onboard(request, existing=False):
                         d["deposit_ref"],
                         "Opening deposit",
                     )
-                audit(request.user, lease, "ACTIVATE", start=str(start))
+                audit(request.user, lease, "RESERVE" if scheduled else "ACTIVATE", start=str(start), months=months)
                 messages.success(
                     request,
                     f"{lease.unit} assigned to {lease.tenant}. "
                     + (
                         "Cash is pending separate verification."
                         if d.get("initial_cash")
-                        else "Agreement activated."
+                        else ("Move-in scheduled." if scheduled else "Agreement activated.")
                     ),
                 )
                 return redirect("tenancy-statement", pk=lease.pk)
@@ -242,6 +265,7 @@ def onboard(request, existing=False):
 
 def account_context(lease, user):
     return dict(
+        advance=coverage(lease),
         manager=is_manager(user),
         held=held(lease),
         entries=lease.deposits.order_by("-pk"),
@@ -266,6 +290,27 @@ def adjust(user, pk, data):
         raise ValueError("A reason of up to 255 characters is required.")
     today = timezone.localdate()
     target = data.get("target", "")
+    if action == "ACTIVATE":
+        if not activate(pk, today, user):
+            raise ValueError("Check the move-in date and unit availability.")
+        return
+    if action in ("RENT_REFUND", "FEE"):
+        amount = money("Amount", True).clean(data.get("amount"))
+        entry = settle(lease, user, action, amount, data.get("reference", "").strip(), reason, target)
+        audit(user, entry, action, reason, amount=str(amount), lease=pk, reference=entry.reference)
+        return
+    if action == "CANCEL":
+        if (lease.status != "PENDING" or not hasattr(lease, "move_in") or held(lease)
+                or lease.payments.filter(status="PENDING").exists()
+                or lease.attempts.filter(status__in=["PENDING","REVIEW"]).exists()):
+            raise ValueError("Resolve payments and deposits before cancelling a scheduled move-in.")
+        lease.status = "ENDED"
+        lease.move_in.cancelled = True
+        lease.move_in.save(update_fields=["cancelled", "updated_at"])
+        lease.end_date = lease.start_date
+        lease.save()
+        audit(user, lease, action, reason)
+        return
     if action == "CUTOVER":
         if lease.status != "ACTIVE" or lease.recovery_from or not lease.start_date:
             raise ValueError("Only active legacy agreements with known dates qualify.")
@@ -284,7 +329,7 @@ def adjust(user, pk, data):
     if action in ("RECEIPT", "REFUND", "DEDUCTION", "RATE"):
         amount = money("Amount", True).clean(data.get("amount"))
         if action != "RATE":
-            if lease.status != "ACTIVE":
+            if lease.status != "ACTIVE" and not (lease.status == "PENDING" and hasattr(lease, "move_in")):
                 raise ValueError("This lease is closed.")
             deposit(
                 user, lease, action, amount, data.get("reference", "").strip(), reason
@@ -326,6 +371,8 @@ def adjust(user, pk, data):
             pk=int(target),
             status="VERIFIED" if action == "REVERSE" else "PENDING",
         )
+        if payment.refunds.exists():
+            raise ValueError("Cannot reverse a payment with a recorded refund.")
         if payment.method == "MOBILE":
             raise ValueError("Resolve provider payments through settlement review.")
         payment.status = "REVERSED" if action == "REVERSE" else "REJECTED"
@@ -391,6 +438,10 @@ def change(request, pk):
         from .notices import notify
 
         label = {
+            "ACTIVATE": "Move-in activated",
+            "CANCEL": "Move-in cancelled",
+            "RENT_REFUND": "Unused rent refunded",
+            "FEE": "Move-in fee received",
             "REVERSE": "Payment reversed",
             "REJECT": "Payment rejected",
             "WAIVE": "Daily fee waived",

@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from core.access import is_manager, visible_properties
+from movein.services import PAYABLE
 from tenants.models import Tenancy
 
 from .forms import CashPaymentForm, StatementUploadForm, TransactionMatchForm
@@ -47,7 +48,7 @@ def payment_list(request, cash_form=None):
         ).order_by("transaction_date", "id")
         matchable_tenancies = (
             Tenancy.objects.filter(
-                status__in=("ACTIVE", "ENDED"),
+                PAYABLE,
                 payment_reference__isnull=False,
                 unit__property__in=allowed_properties,
             )
@@ -193,7 +194,7 @@ def match_bank_transaction(request, pk):
         properties=visible_properties(request.user),
     )
     if not form.is_valid():
-        messages.error(request, "Select a valid active tenancy.")
+        messages.error(request, "Select a confirmed tenancy.")
         return redirect("payment-list")
 
     try:
@@ -267,7 +268,8 @@ def payment_receipt(request, pk):
     share = ""
     if phone and not request.portal:
         share = "https://wa.me/" + phone.lstrip("+") + "?" + urlencode({"text":receipt_text(payment)})
-    return render(request, "rent/payment_receipt.html", {"payment": payment, "whatsapp_url":share, "can_send_sms":consent and is_manager(request.user) and not request.portal})
+    from movein.services import coverage
+    return render(request, "rent/payment_receipt.html", {"advance": coverage(payment.tenancy), "payment": payment, "whatsapp_url":share, "can_send_sms":consent and is_manager(request.user) and not request.portal})
 
 @login_required
 @require_POST
@@ -287,4 +289,3 @@ def queue_receipt_sms(request, pk):
         item, created = ReceiptSMS.objects.get_or_create(payment=p, defaults={"phone":phone})
         messages.info(request,"Receipt queued for SMS delivery." if created else f"SMS already recorded: {item.status}.")
     return redirect("payment-receipt",pk=pk)
-

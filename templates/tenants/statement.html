@@ -9,6 +9,7 @@
   </div>
   <div class="d-flex gap-2 flex-wrap no-print">{% if request.portal %}<a class="btn btn-light border" href="/portal/">My rental</a>{% else %}<a class="btn btn-light border" href="{% url 'tenant-list' %}">Tenants</a>{% endif %}<button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print / Save PDF</button></div>
 </div>
+{% include "tenants/advance.html" %}
 {% if not request.portal %}{% include "tenants/actions.html" %}{% endif %}
 
 <p class="small text-secondary">Account totals · Entire tenancy agreement</p>
@@ -73,6 +74,10 @@
           <td>{{ payment.get_status_display }}</td>
           <td>{% if payment.status == "VERIFIED" %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'payment-receipt' payment.pk %}">Receipt</a>{% endif %}</td>
         </tr>
+        {% if manager and tenancy.status == 'ENDED' and payment.status == 'VERIFIED' and payment.unallocated_amount > 0 %}
+        <tr class="no-print"><td colspan="8"><details><summary>Record a refund from {{ payment.display_reference }}</summary>
+        {% include "tenants/settle.html" with kind="RENT_REFUND" limit=payment.unallocated_amount %}
+        </details></td></tr>{% endif %}
         {% if manager and payment.status == 'VERIFIED' or manager and payment.status == 'PENDING' %}
         <tr class="no-print"><td colspan="8"><details><summary>Correct {{ payment.display_reference }}</summary>
         <form data-confirm="Correct {{ payment.display_reference }} for UGX {{ payment.amount }}?" class="d-flex gap-2" method="post" action="{% url 'lease-change' tenancy.pk %}">{% csrf_token %}<input type="hidden" name="target" value="{{ payment.pk }}"><input name="reason" required maxlength="255" aria-label="Correction reason" placeholder="Reason for correction">

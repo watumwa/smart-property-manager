@@ -18,7 +18,6 @@ from payments.mobile import MobileForm, available, reconcile, start
 from payments.models import CollectionAttempt, Payment
 
 from .models import PortalAccount, Tenancy
-from .notices import upcoming
 from .tasks import enabled
 from .workflow import audit, held
 
@@ -185,6 +184,8 @@ def home(request):
         messages.success(request, f"Maintenance request #{repair.pk} submitted.")
         return redirect("portal")
     today = timezone.localdate()
+    from movein.services import coverage
+    advance = coverage(lease)
     bills = list(lease.rent_charges.order_by("due_date"))
     for b in bills:
         b.grace_left = (
@@ -205,11 +206,10 @@ def home(request):
             + sum(b.late_fee_balance for b in bills),
             rent=sum(b.balance for b in bills if b.due_date <= today),
             fees=sum(b.late_fee_balance for b in bills),
-            credit=sum(
-                p.unallocated_amount for p in lease.payments.filter(status="VERIFIED")
-            ),
+            credit=advance["credit"],
             held=held(lease),
-            due=upcoming(lease, today),
+            advance=advance,
+            due=advance["due"],
             payments=lease.payments.order_by("-pk"),
             mobile=MobileForm(initial={"phone": uganda(lease.tenant.phone)})
             if available()

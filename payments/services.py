@@ -8,6 +8,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from movein.services import SCHEDULED, eligible
+from django.db.models import Q
 from operations.models import AuditLog
 from rent.models import LateFeeAssessment, RentCharge
 from rent.services import reconcile_late_fees_for_charge
@@ -100,7 +102,7 @@ def find_tenancy_from_narrative(narrative):
     matches = [
         tenancy
         for tenancy in Tenancy.objects.filter(
-            status="ACTIVE",
+            Q(status="ACTIVE") | SCHEDULED,
             payment_reference__isnull=False,
         ).select_related("tenant", "unit__property")
         if _reference_is_in_narrative(tenancy.payment_reference, narrative)
@@ -113,7 +115,7 @@ def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
     bank_transaction = BankTransaction.objects.select_for_update().get(
         pk=bank_transaction.pk
     )
-    tenancy = Tenancy.objects.select_related("tenant", "unit__property").get(
+    tenancy = Tenancy.objects.select_for_update(of=("self",)).select_related("tenant", "unit__property").get(
         pk=tenancy.pk
     )
 
@@ -126,8 +128,8 @@ def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
         raise ValueError("This bank transaction is already matched")
     if bank_transaction.reconciliation_status != "UNMATCHED":
         raise ValueError("Only unmatched bank transactions can be matched")
-    if tenancy.status not in ("ACTIVE", "ENDED"):
-        raise ValueError("Select an active or ended tenancy")
+    if not eligible(tenancy):
+        raise ValueError("Select a confirmed tenancy")
 
     payment = (
         Payment.objects.select_for_update()
@@ -258,11 +260,11 @@ def record_cash_payment(
     payer_name="",
     source_note="",
 ):
-    tenancy = Tenancy.objects.select_related("tenant", "unit__property").get(
+    tenancy = Tenancy.objects.select_for_update(of=("self",)).select_related("tenant", "unit__property").get(
         pk=tenancy.pk
     )
-    if tenancy.status not in ("ACTIVE", "ENDED"):
-        raise ValueError("Cash can only be recorded for an active or ended tenancy")
+    if not eligible(tenancy):
+        raise ValueError("Cash requires a confirmed tenancy")
     amount = _parse_amount(amount)
     if not payment_date:
         raise ValueError("Payment date is required")

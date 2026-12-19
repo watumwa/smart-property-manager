@@ -76,6 +76,10 @@ def profile(request, pk):
     for p in payments:
         if p.status == "VERIFIED":
             events.append((day(p.payment_date or p.created_at), 2, p.pk, f"Payment · {p.display_reference}", ZERO, p.amount))
+    from movein.models import Settlement
+    for item in Settlement.objects.filter(tenancy__in=leases).select_related("payment"):
+        if item.kind == "RENT_REFUND":
+            events.append((day(item.created_at), 3, item.pk, f"Rent refund · {item.reference}", item.amount, ZERO))
     balance = ZERO
     ledger = []
     for d, kind, key, description, debit, credit in sorted(events):

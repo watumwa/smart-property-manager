@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "accounts",
     "properties",
     "tenants",
+    "movein",
     "rent",
     "payments",
     "operations",

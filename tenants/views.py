@@ -98,6 +98,7 @@ def tenancy_statement(request, pk):
     payments = list(
         Payment.objects.filter(tenancy=tenancy)
         .select_related("verified_by", "recorded_by")
+        .prefetch_related("refunds")
         .order_by("-payment_date", "-id")
     )
     verified_payments = [
@@ -154,11 +155,11 @@ def tenancy_statement(request, pk):
         response["Content-Disposition"] = f'attachment; filename="tenant-payments-{tenancy.pk}.csv"'
         response["Cache-Control"] = "no-store"
         writer = csv.writer(response)
-        writer.writerow(["Payment date", "Reference", "Method", "Amount UGX", "Status"])
+        writer.writerow(["Payment date", "Reference", "Method", "Amount UGX", "Status", "Refunded UGX", "Unused credit UGX"])
         def safe(value):
             value = str(value)
             return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
         for p in filtered:
-            writer.writerow([p.payment_date.isoformat() if p.payment_date else "", safe(p.display_reference), safe(p.get_method_display()), p.amount, safe(p.get_status_display())])
+            writer.writerow([p.payment_date.isoformat() if p.payment_date else "", safe(p.display_reference), safe(p.get_method_display()), p.amount, safe(p.get_status_display()), p.refunded_amount, p.unallocated_amount if p.status == "VERIFIED" else ""])
         return response
     return render(request, "tenants/statement.html", context)

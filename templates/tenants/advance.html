@@ -1,0 +1,20 @@
+<section class="spm-card p-4 mb-3">
+  <h2 class="h5">Rent coverage</h2>
+  <div class="row g-3 mb-2">
+    <div class="col-sm"><small>Covered through</small><br><strong>{{ advance.through|date:"d M Y"|default:"No full period covered" }}</strong></div>
+    <div class="col-sm"><small>Unused rent credit</small><br><strong>UGX {{ advance.credit|floatformat:"-2g" }}</strong></div>
+    {% if advance.due %}<div class="col-sm"><small>Uncovered rent due {{ advance.due|date:"d M Y" }}</small><br><strong>UGX {{ advance.remaining|floatformat:"-2g" }}</strong></div>{% endif %}
+  </div>
+  <p class="small text-secondary">Based on verified payments and current rental terms. Future coverage can change if rent changes. Fees and deposits are separate.</p>
+  {% if advance.limited %}<p>Projection limited to 120 future periods.</p>{% endif %}
+  {% if advance.plan.cancelled %}<strong>Move-in cancelled</strong>{% endif %}
+  {% if advance.plan %}
+  <div class="border-top pt-2">Opening rent requested · {{ advance.plan.months }} period{{ advance.plan.months|pluralize }} · UGX {{ advance.plan.rent_target|floatformat:"-2g" }}</div>
+  {% if advance.rent_gap and tenancy.status != "ENDED" %}<small>Opening target less verified rent receipts · UGX {{ advance.rent_gap|floatformat:"-2g" }}</small>{% endif %}
+  {% if advance.plan.fee %}
+  <p class="mt-2">{{ advance.plan.fee_label }} · UGX {{ advance.plan.fee|floatformat:"-2g" }} · Unpaid UGX {{ advance.fee_gap|floatformat:"-2g" }}</p>
+  {% if manager and advance.fee_gap %}<details class="no-print"><summary>Record fee received</summary>{% include "tenants/settle.html" with kind="FEE" limit=advance.fee_gap %}</details>{% endif %}
+  {% endif %}
+  {% endif %}
+  {% for item in tenancy.settlements.all %}<div class="border-top py-2 small">{{ item.created_at|date:"d M Y" }} · {{ item.get_kind_display }} · UGX {{ item.amount|floatformat:"-2g" }} · {{ item.reference }}{% if item.payment_id %} · {{ item.payment.display_reference }}{% endif %}</div>{% endfor %}
+</section>

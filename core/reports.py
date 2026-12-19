@@ -136,7 +136,7 @@ def payment_rows(properties, start, end):
             payment_date__date__range=(start, end),
         )
         .select_related("tenancy__unit__property", "tenancy__tenant")
-        .prefetch_related("allocations")
+        .prefetch_related("allocations", "refunds")
         .order_by("payment_date", "pk")
     )
 
@@ -163,7 +163,7 @@ def build(properties, start, end, manager, summary=None):
             owner=p.landlord.full_name,
             billed=ZERO,
             covered=ZERO,
-            received=ZERO,
+            received=ZERO, refunded=ZERO,
             rent=ZERO,
             fees=ZERO,
             cost=ZERO,
@@ -186,7 +186,7 @@ def build(properties, start, end, manager, summary=None):
         )
     )
     groups = {
-        key: defaultdict(lambda: [0, ZERO, ZERO, ZERO, ZERO])
+        key: defaultdict(lambda: [0, ZERO, ZERO, ZERO, ZERO, ZERO])
         for key in ("daily", "monthly", "methods")
     }
     history = []
@@ -196,7 +196,7 @@ def build(properties, start, end, manager, summary=None):
         allocations = list(p.allocations.all()) if verified else []
         rent = sum((a.allocated_amount for a in allocations if a.rent_charge_id), ZERO)
         fees = sum((a.allocated_amount for a in allocations if a.late_fee_id), ZERO)
-        credit = p.amount - rent - fees if verified else ZERO
+        credit = p.amount - rent - fees - p.refunded_amount if verified else ZERO
         history.append(
             [
                 date,
@@ -212,6 +212,7 @@ def build(properties, start, end, manager, summary=None):
             continue
         row = portfolio[p.tenancy.unit.property_id]
         row["received"] += p.amount
+        row["refunded"] += p.refunded_amount
         row["rent"] += rent
         row["fees"] += fees
         for key, bucket in [
@@ -220,7 +221,7 @@ def build(properties, start, end, manager, summary=None):
             ("methods", p.get_method_display()),
         ]:
             dest = groups[key][bucket]
-            for i, value in enumerate([1, rent, fees, credit, p.amount]):
+            for i, value in enumerate([1, rent, fees, credit, p.amount, p.refunded_amount]):
                 dest[i] += value
     add(
         table(
@@ -236,8 +237,9 @@ def build(properties, start, end, manager, summary=None):
             table(
                 key,
                 "Verified receipts by payment date, split by current allocation. Deposits are separate.",
-                title + "|Receipts|Rent|Penalties|Credit|Received",
+                title + "|Receipts|Rent|Penalties|Credit|Gross received|Refunded",
                 ([k, *v] for k, v in sorted(groups[key].items())),
+                6,
                 1,
                 2,
                 3,
@@ -475,7 +477,7 @@ def build(properties, start, end, manager, summary=None):
                         r["name"],
                         r["rent"],
                         r["fees"],
-                        r["received"] - r["rent"] - r["fees"],
+                        r["received"] - r["rent"] - r["fees"] - r["refunded"],
                         r["cost"],
                         r["rent"] + r["fees"] - r["cost"],
                         r["held"],

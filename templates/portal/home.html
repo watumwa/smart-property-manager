@@ -7,9 +7,10 @@
 <div><a class="btn btn-light border" href="{% url 'tenancy-statement' lease.pk %}">Statement</a> {% if lease.agreement_file %}<a class="btn btn-outline-primary" href="{% url 'tenant-file' lease.pk %}">Agreement</a>{% endif %}</div></div>
 <section class="portal-summary mb-4">
 <div><div class="small">Total due now · UGX</div><strong class="fs-2">{{ total|floatformat:"2g" }}</strong><div class="small">Rent {{ rent|floatformat:"2g" }} · Fees {{ fees|floatformat:"2g" }}</div></div>
-<div>Next billing date<h2 class="h5 mt-2">{{ due|date:"d M Y"|default:"No upcoming period" }}</h2>Payment code <strong>{{ lease.payment_reference }}</strong></div>
+<div>Next uncovered rent<h2 class="h5 mt-2">{{ due|date:"d M Y"|default:"No upcoming period" }}</h2>Payment code <strong>{{ lease.payment_reference }}</strong></div>
 <div>Deposit held · UGX {{ held|floatformat:"2g" }}<br>Advance credit · UGX {{ credit|floatformat:"2g" }}</div>
 </section>
+{% include "tenants/advance.html" with tenancy=lease %}
 <div class="row g-4"><div class="col-xl-7">
 <section class="spm-card p-4 mb-4"><h2 class="h5 fw-bold">Rent schedule</h2>
 {% for b in bills %}<div class="d-flex justify-content-between flex-wrap gap-2 py-3 border-top">
@@ -24,7 +25,7 @@
 <section class="spm-card p-4 mb-4"><h2 class="h5 fw-bold">Pay rent</h2>
 <p>Include <strong>{{ lease.payment_reference }}</strong> with a bank transfer. Use the bank details confirmed by your property manager.</p>
 {% if awaiting %}<div class="alert alert-warning">Your payment is awaiting verification. Please do not pay again. Contact your manager if it stays under review.</div>
-{% elif mobile and lease.status == "ACTIVE" %}<p class="small text-secondary">Use your registered mobile number and enter the amount in whole UGX. An email address must be on file.</p><form action="{% url 'mobile-start' %}" method="post" data-confirm="Request a mobile payment?">{% csrf_token %}{{ mobile.as_p }}<button class="btn btn-primary">Request phone prompt</button></form>{% else %}<div class="small text-secondary">Mobile payments unavailable. Contact your manager for cash collection.</div>{% endif %}
+{% elif mobile and lease.status == "ACTIVE" or mobile and lease.status == "PENDING" and advance.plan %}<p class="small text-secondary">Pay outstanding rent and penalties or the remaining opening rent target. Use your registered mobile number and enter the amount in whole UGX. An email address must be on file.</p><form action="{% url 'mobile-start' %}" method="post" data-confirm="Request a mobile payment?">{% csrf_token %}{{ mobile.as_p }}<button class="btn btn-primary">Request phone prompt</button></form>{% else %}<div class="small text-secondary">Mobile payments unavailable. Contact your manager for cash collection.</div>{% endif %}
 {% for attempt in attempts %}<div class="mt-2 small">{{ attempt.get_network_display }} · UGX {{ attempt.amount }} · {{ attempt.status }}</div>{% endfor %}</section>
 <section class="spm-card p-4"><h2 class="h5 fw-bold">Maintenance</h2>
 {% if lease.status == "ACTIVE" %}<form method="post" data-dirty>{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary mb-3">Report a problem</button></form>{% endif %}

@@ -76,11 +76,15 @@
         {% endfor %}
       </tbody>
       <tfoot>
-        <tr><th colspan="2">Unallocated credit</th><th class="text-end">UGX {{ payment.unallocated_amount|floatformat:"2g" }}</th></tr>
+        {% if payment.refunded_amount %}<tr><th colspan="2">Refunded</th><th class="text-end">UGX {{ payment.refunded_amount|floatformat:"2g" }}</th></tr>{% endif %}
+        <tr><th colspan="2">Unused credit on this receipt</th><th class="text-end">UGX {{ payment.unallocated_amount|floatformat:"2g" }}</th></tr>
       </tfoot>
     </table>
   </div>
 
+  <div class="my-3 small">Current rent coverage{% if advance.through %} through <strong>{{ advance.through|date:"d M Y" }}</strong>{% else %} · No full period covered{% endif %}
+  {% if advance.due %}<br>Next uncovered rent · UGX {{ advance.remaining|floatformat:"-2g" }} due {{ advance.due|date:"d M Y" }}{% endif %}
+  <br>Based on all verified rent payments and current terms. Deposits are separate.</div>
   <div class="rounded-3 bg-light p-3 small text-secondary">
     {% if payment.method == "CASH" %}This receipt confirms cash recorded by {{ payment.recorded_by|default:"an authorized cashier" }} and verified by {{ payment.verified_by }}.{% elif payment.method == "MOBILE" %}Provider-confirmed mobile payment.{% else %}This receipt confirms a payment matched to an official bank transaction.{% endif %} It does not alter the terms of the tenancy agreement.
   </div>

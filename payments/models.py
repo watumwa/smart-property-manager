@@ -85,8 +85,12 @@ class Payment(TimeStampedModel):
         ] or Decimal("0.00")
 
     @property
+    def refunded_amount(self):
+        return sum((item.amount for item in self.refunds.all()), Decimal("0.00"))
+
+    @property
     def unallocated_amount(self):
-        return self.amount - self.allocated_amount
+        return self.amount - self.allocated_amount - self.refunded_amount
 
 
 class CurrentAllocations(models.Manager):

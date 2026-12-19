@@ -1,6 +1,7 @@
 from django import forms
 from django.utils import timezone
 
+from movein.services import PAYABLE
 from tenants.models import Tenancy
 
 
@@ -28,7 +29,7 @@ class TransactionMatchForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["tenancy"].queryset = (
             Tenancy.objects.filter(
-                status__in=("ACTIVE", "ENDED"),
+                PAYABLE,
                 unit__property__in=properties,
             )
             .select_related("tenant", "unit__property")
@@ -44,8 +45,16 @@ class TransactionMatchForm(forms.Form):
         return tenancy
 
 
+class RentChoice(forms.ModelChoiceField):
+    def label_from_instance(self, lease):
+        label = str(lease)
+        if lease.status == "PENDING":
+            label += f" · Move-in {lease.start_date:%d %b %Y}"
+        return f"{label} · UGX {lease.monthly_rent:,.0f}/month"
+
+
 class CashPaymentForm(forms.Form):
-    tenancy = forms.ModelChoiceField(queryset=Tenancy.objects.none())
+    tenancy = RentChoice(queryset=Tenancy.objects.none())
     amount = forms.DecimalField(
         min_value=0.01,
         max_digits=14,
@@ -72,7 +81,7 @@ class CashPaymentForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["tenancy"].queryset = (
             Tenancy.objects.filter(
-                status__in=("ACTIVE", "ENDED"),
+                PAYABLE,
                 unit__property__in=properties,
             )
             .select_related("tenant", "unit__property")

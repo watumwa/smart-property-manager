@@ -43,10 +43,13 @@ def start(lease, data):
     gateway = provider()
     with transaction.atomic():
         lease = Tenancy.objects.select_for_update().get(pk=lease.pk)
-        if lease.status != "ACTIVE" or not 0 < data["amount"] <= sum(
-            b.total_balance for b in lease.rent_charges.all()
-        ):
-            raise ValueError("Check outstanding balance")
+        from movein.services import coverage, eligible
+        if lease.status == "ENDED" or not eligible(lease):
+            raise ValueError("Check tenancy status")
+        outstanding = sum(b.total_balance for b in lease.rent_charges.all())
+        gap = coverage(lease)["rent_gap"] or 0
+        if not 0 < data["amount"] <= max(outstanding, gap):
+            raise ValueError("Check outstanding balance or opening rent target")
         if lease.attempts.filter(status__in=["PENDING", "REVIEW"]).exists():
             raise ValueError("Open request")
         if hasattr(gateway, "validate"):

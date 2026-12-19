@@ -3,20 +3,25 @@
 {% block content %}
 <div class="spm-eyebrow">Tenants / New agreement</div>
 <h1 class="spm-page-title mb-4">Register a move-in</h1>
-<form data-dirty data-confirm="Activate this agreement and create bills from move-in?" method="post" enctype="multipart/form-data">{% csrf_token %}
+<form data-dirty data-confirm="Save this agreement and bill from the move-in date?" method="post" enctype="multipart/form-data">{% csrf_token %}
 <nav class="d-flex gap-2 mb-3 flex-wrap" aria-label="Move-in steps" id="steps"></nav>
 {% if tenant %}<section data-step="Tenant" class="spm-card p-4 mb-3"><h2 class="h5">Tenant details</h2>
 <div class="row g-3">{{ tenant.non_field_errors }}{% for f in tenant %}<div class="col-md-6">{% include "core/field.html" %}</div>{% endfor %}</div></section>{% endif %}
 <section data-step="Agreement" class="spm-card p-4 mb-3"><h2 class="h5">Rental agreement</h2>
 <p class="small text-secondary">Amounts in UGX. Leave the billing day blank for monthly anniversaries. The first period runs from move-in to the day before next month’s billing date. Enter the agreed first rent for a different billing day.</p>
 {{ form.non_field_errors }}<div class="row g-3">{% for f in form %}{% if f.name == 'grace_days' %}</div></section>
-<section data-step="Payments" class="spm-card p-4 mb-3"><h2 class="h5">Penalties and opening payments</h2><p class="small text-secondary">Only enter cash physically received. Leave optional payments blank if no cash was collected.</p><div class="row g-3">{% endif %}<div class="col-md-6 col-xl-4">{% include "core/field.html" %}</div>{% endfor %}</div></section>
+<section data-step="Late fees" class="spm-card p-4 mb-3"><h2 class="h5">Late fees</h2><p class="small text-secondary">Penalties apply only to overdue rent.</p><div class="row g-3">{% elif f.name == 'advance_months' %}</div></section>
+<section data-step="Move-in payment" class="spm-card p-4 mb-3">
+<h2 class="h5">Move-in payment</h2>
+<p class="small text-secondary">Enter only rent in the rent cash field. Partial payments are accepted. Record the deposit separately and settle other fees on the statement.</p>
+<div class="row g-3">{% endif %}<div class="col-md-6 col-xl-4">{% include "core/field.html" %}</div>{% endfor %}</div></section>
 <section data-step="Review" class="spm-card p-4 mb-3">
-<h2 class="h5">Review before activation</h2>
+<h2 class="h5">Review agreement</h2>
+<div id="review-total" class="rounded-3 p-3 mb-3 text-white" style="background:#102d50"></div>
 <p id="preview" aria-live="polite"></p>
-<label><input type="checkbox" name="confirm" required> I confirm the rent and penalty terms for every period from move-in through today. Activation creates those bills. Cash awaits verification.</label>
+<label><input type="checkbox" name="confirm" required> I confirm these terms. Future agreements reserve the unit until move-in. Rent cash requires verification.</label>
 <p class="small mt-2">For new agreements only. Existing paid periods must be reconciled before importing an older agreement.</p>
-<button class="btn btn-primary">Activate tenancy</button> <a class="btn btn-link" href="/tenants/">Cancel</a>
+<button class="btn btn-primary">Save agreement</button> <a class="btn btn-link" href="/tenants/">Cancel</a>
 </section>
 <div id="controls" hidden class="spm-wizard-controls text-end"><button class="btn btn-light border" type="button" id="back">Back</button> <button class="btn btn-primary px-4" id="forward" type="button">Continue</button></div></form>
 {{ rates|json_script:"rates" }}
@@ -25,6 +30,30 @@
 <script>
 const field = name => document.getElementById("id_"+name);
 function preview(){
+ const amount=name=>Number(field(name)?.value||0);
+ const months=amount("advance_months")||1;
+ const rent=amount("monthly_rent");
+ const target=(field("first_amount").value===""?rent:amount("first_amount"))+rent*(months-1);
+ const fmtMoney=n=>"UGX "+n.toLocaleString("en-UG",{maximumFractionDigits:2});
+ const deposit=amount("deposit_amount"),fee=amount("fee"),cash=amount("initial_cash");
+ const rows=[
+   ["Rent · "+months+" period(s)",target],["Security deposit",deposit],
+   [field("fee_label").value||"Other charges",fee],["Total requested",target+deposit+fee],
+   ["Rent cash awaiting verification",cash],["Deposit received",amount("deposit_cash")],
+   ["Rent still needed after verification",Math.max(0,target-cash)],
+   ["Rent above requested amount",Math.max(0,cash-target)]
+ ];
+ for(const box of document.querySelectorAll("#review-total,#move-total")){
+   box.replaceChildren();
+   for(const [label,value] of rows){
+     const row=document.createElement("div");
+     row.className="d-flex justify-content-between gap-2 py-1 flex-wrap";
+     const number=document.createElement("strong");
+     number.textContent=fmtMoney(value);
+     row.append(document.createTextNode(label),number);
+     box.append(row);
+   }
+ }
  const start=field("start_date").valueAsDate;
  if(!start){document.getElementById("preview").textContent="Enter the move-in date to see the first payment deadline.";return;}
  const unit=field("unit").selectedOptions[0]?.textContent||"";
@@ -38,14 +67,25 @@ function preview(){
  const deadline=new Date(+first+86400000*(Number(field("grace_days").value)+1));
  const fmt=d=>d.toLocaleDateString("en-GB",{timeZone:"UTC",dateStyle:"medium"});
  document.getElementById("preview").textContent=tenant+" · "+unit+" · Move-in "+fmt(start)+" · First rent UGX "+Number(field("first_amount").value||field("monthly_rent").value).toLocaleString("en-UG")+" due "+fmt(first)+(field("penalties_enabled").checked?" · First penalty "+fmt(deadline)+" at UGX "+field("daily_late_fee").value+" per day":" · Penalties off")+" · Rent cash "+(field("initial_cash").value||0)+" · Deposit received "+(field("deposit_cash")?.value||0);
+ if(months>0 && months<=120 && Number.isInteger(months)) {
+   const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+months+1,0));
+   last.setUTCDate(Math.min(day,last.getUTCDate()));
+   const until=new Date(Math.min(+last-86400000,end?+end:Infinity));
+   document.getElementById("preview").textContent+=" · Requested rent covers "+fmt(start)+" to "+fmt(until)+" at the agreed rate.";
+ }
  const today=new Date("{{ today|date:'Y-m-d' }}T00:00:00Z");
- const count=Math.max(1,(today.getUTCFullYear()-start.getUTCFullYear())*12+today.getUTCMonth()-start.getUTCMonth()+1-(today.getUTCDate()<Math.min(day,new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,0)).getUTCDate())?1:0));
+ const count=start>today?0:Math.max(1,(today.getUTCFullYear()-start.getUTCFullYear())*12+today.getUTCMonth()-start.getUTCMonth()+1-(today.getUTCDate()<Math.min(day,new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,0)).getUTCDate())?1:0));
  document.getElementById("preview").textContent+=" · "+count+" rental period(s) will be billed.";
 }
 
 const rates=JSON.parse(document.getElementById("rates").textContent);
 field("unit").addEventListener("change",()=>{field("monthly_rent").value=rates[field("unit").value]||"";preview()});
 const steps=[...document.querySelectorAll("[data-step]")],form=steps[0].closest("form");
+const totals=document.createElement("div");
+totals.id="move-total";
+totals.className="rounded-3 p-3 mt-3 text-white";
+totals.style.background="#102d50";
+field("advance_months").closest("section").append(totals);
 const nav=document.getElementById("steps"),controls=document.getElementById("controls"),forward=document.getElementById("forward"),back=document.getElementById("back");
 let index=0;
 function show(i){

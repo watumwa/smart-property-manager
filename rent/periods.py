@@ -78,6 +78,9 @@ def missing(lease, today):
 @transaction.atomic
 def recover(today=None, preview=False):
     today = today or timezone.localdate()
+    if not preview:
+        from movein.services import activate_due
+        activate_due(today)
     rows = []
     for lease in (
         Tenancy.objects.select_for_update()
