@@ -13,6 +13,7 @@
   </div>
 </div>
 
+<form class="d-flex gap-2 mb-3"><input type="search" name="q" value="{{ q }}" placeholder="Tenant, phone, unit or reference" aria-label="Search tenants"><button class="btn btn-primary">Search</button><a class="btn btn-light border" href=".">Clear</a></form>
 <section class="spm-card overflow-hidden">
   <div class="p-3 p-lg-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div><h2 class="h5 fw-bold mb-1">Registered tenants</h2><p class="small text-secondary mb-0">Tenant and linked rental information</p></div>
@@ -25,7 +26,7 @@
         {% for t in tenants %}
           {% for tenancy in t.visible_tenancies %}
           <tr>
-            <td><div class="d-flex align-items-center gap-2"><span class="spm-user-dot">{{ t.full_name|slice:":1"|upper }}</span><span class="fw-semibold">{{ t.full_name }}</span></div></td>
+            <td><div class="d-flex align-items-center gap-2"><span class="spm-user-dot">{{ t.full_name|slice:":1"|upper }}</span><span class="fw-semibold">{{ t.full_name }}</span>{% if manager %}<a class="btn btn-sm btn-light border" href="{% url 'tenant-edit' t.pk %}">Edit</a>{% endif %}</div></td>
             <td>{{ t.phone|default:"—" }}</td>
             <td>{{ t.email|default:"—" }}</td>
             <td><span class="fw-semibold">{{ tenancy.unit.property.name }}</span><div class="small text-secondary">Unit {{ tenancy.unit.unit_number }}</div></td>
@@ -38,9 +39,9 @@
               <a class="btn btn-sm btn-outline-secondary d-block mt-2" href="{% url 'tenancy-statement' tenancy.pk %}">Statement</a>
             </td>
           </tr>
-          {% endfor %}
+          {% empty %}<tr><td>{{ t.full_name }}</td><td colspan="6">No agreement · <a href="{% url 'tenant-edit' t.pk %}">Edit</a> · <a class="text-danger" href="{% url 'tenant-delete' t.pk %}">Delete unused tenant</a></td></tr>{% endfor %}
         {% empty %}
-        <tr><td colspan="7" class="text-center text-secondary py-5"><i class="bi bi-people fs-3 d-block mb-2"></i>No tenants have been registered yet.</td></tr>
+        <tr><td colspan="7" class="text-center text-secondary py-5"><i class="bi bi-people fs-3 d-block mb-2"></i>No matching tenants.</td></tr>
         {% endfor %}
       </tbody>
     </table>

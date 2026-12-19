@@ -21,8 +21,8 @@
     <div class="p-4 p-sm-5">
       <div class="brand-icon mb-4"><i class="bi bi-buildings"></i></div>
       <div class="text-uppercase text-primary fw-bold small mb-2" style="letter-spacing:.1em">Property operations</div>
-      <h1 class="h3 fw-bold mb-2">Welcome back</h1>
-      <p class="text-secondary mb-4">Sign in to manage your properties, tenants and rental records.</p>
+      <h1 class="h3 fw-bold mb-2">Sign in</h1>
+      <p class="text-secondary mb-4">Access your rental account or management workspace.</p>
       {% if form.errors %}<div class="alert alert-danger small">Your username or password was not recognised. Please try again.</div>{% endif %}
       <form method="post">
         {% csrf_token %}
@@ -36,7 +36,7 @@
         <button class="btn btn-primary w-100 mt-2" type="submit">Sign in <i class="bi bi-arrow-right ms-1"></i></button>
       </form>
     </div>
-    <div class="px-4 px-sm-5 py-3 bg-light border-top small text-secondary"><i class="bi bi-shield-lock me-2"></i>Secure access for authorised managers and staff</div>
+    <div class="px-4 px-sm-5 py-3 bg-light border-top small text-secondary"><i class="bi bi-shield-lock me-2"></i>Secure access for tenants and authorised staff</div>
   </main>
 </body>
 </html>

@@ -12,7 +12,7 @@
 {% endblock %}
 {% block content %}
 <div class="receipt-actions d-flex justify-content-between align-items-center mb-4">
-  <a href="{% url 'payment-list' %}" class="btn btn-light border"><i class="bi bi-arrow-left me-2"></i>Payments</a>
+  <a href="{% if request.portal %}/portal/{% else %}/payments/{% endif %}" class="btn btn-light border"><i class="bi bi-arrow-left me-2"></i>Payments</a>
   <button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print receipt</button>
 </div>
 
@@ -70,7 +70,7 @@
   </div>
 
   <div class="rounded-3 bg-light p-3 small text-secondary">
-    {% if payment.method == "CASH" %}This receipt confirms cash recorded by {{ payment.recorded_by|default:"an authorized cashier" }} and verified by {{ payment.verified_by }}.{% else %}This receipt confirms a payment matched to an official bank transaction.{% endif %} It does not alter the terms of the tenancy agreement.
+    {% if payment.method == "CASH" %}This receipt confirms cash recorded by {{ payment.recorded_by|default:"an authorized cashier" }} and verified by {{ payment.verified_by }}.{% elif payment.method == "MOBILE" %}Provider-confirmed mobile payment.{% else %}This receipt confirms a payment matched to an official bank transaction.{% endif %} It does not alter the terms of the tenancy agreement.
   </div>
 </section>
 {% endblock %}

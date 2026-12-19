@@ -40,6 +40,21 @@ Resolve duplicate active units before migrating. The two 0004 migrations change 
 - Exit requires a settled deposit and no pending receipts or future periods. The full final rent remains due. Fees stop after exit. Record subsequent arrears payments against the ended lease. Review any remaining credit separately.
 - Use synthetic data for acceptance testing. Confirm the final period, payment-day fee rule, post-exit treatment and caps with the client before live use. Run concurrency tests against PostgreSQL. Mobile money, automated SMS and direct bank connections remain separate work.
 
+## Portal, approvals and daily use
+
+Run the upgrade steps above before starting the updated web and Celery processes. Portal accounts start empty. No tenant receives a login automatically.
+
+1. In Tenants, choose Register move-in. Select an available unit, check the suggested rent and review the dates, fees and opening payments before activation. For a returning tenant choose Existing tenant.
+2. From a tenant statement, a manager can create one login specifically for that agreement. Confirm the recipient’s identity and share the temporary password privately. At first sign-in the resident must choose a new password. Suspend or restore access from the same statement. A closed agreement remains available for record keeping until access is suspended.
+3. Tenants sign in at the normal login page. Their home is `/portal/`. Statements and verified receipts can be printed or saved as PDF from the print dialog. Agreement downloads require authentication. Keep the agreements storage directory private and outside web-server static aliases.
+4. The bell opens in-app updates. The daily Celery assessment task also checks upcoming rent, grace deadlines and arrears. Managers use Requests & alerts for maintenance updates and payment review. No outbound SMS or email is sent.
+5. Cashiers must have assigned properties. Use a separate manager account for approval. The cash recording user cannot approve their own receipt from Payments. This includes managers who record opening cash. Existing payment history is retained. Use statement corrections for financial errors.
+6. Managers can edit properties, unit defaults and tenant contact details. Use a scheduled rent change for an existing lease. Delete only unused records after reviewing the confirmation page. Keep linked records and close tenancies through the statement.
+
+### Mobile integration boundary
+
+Leave RENT_PROVIDER and RENT_MERCHANT unset. No live MTN or Airtel adapter ships with this release. An approved integration must supply a trusted Python provider class with collect(attempt) and lookup(attempt). Use the attempt UUID for provider idempotency. The scheduled worker polls pending requests. Normalize the provider lookup to status, reference, merchant, currency, amount in Decimal, transaction_id and timezone-aware received_at. Only a matching confirmed SUCCESS posts funds. REVIEW requires investigation. No browser assertion can confirm a payment. Validate provider authentication, retries, settlement, expired attempts and refunds in a sandbox before enabling live collection.
+
 ## 1. Requirements
 - Python 3.11 or newer
 - SQLite (included with Python) for local development

@@ -370,6 +370,18 @@ def verify_and_allocate(payment, user):
         ):
             raise ValueError("Payment details do not agree with the bank transaction")
 
+    return post_verified(payment, user, bank_transaction)
+
+
+def post_verified(payment, user, bank_transaction=None):
+    """Caller holds the tenancy lock and verified the source in this transaction."""
+    from tenants.notices import notify
+
+    notify(
+        payment.tenancy_id,
+        f"verified-{payment.pk}",
+        f"Payment received · UGX {payment.amount:,.2f}. Your receipt is ready.",
+    )
     payment.status = "VERIFIED"
     payment.verified_at = timezone.now()
     payment.verified_by = user

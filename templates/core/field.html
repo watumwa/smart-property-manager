@@ -1,0 +1,2 @@
+<label class="fw-semibold small mb-1" for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+{{ f }}{% if f.help_text %}<div class="form-text" id="{{ f.id_for_label }}_helptext">{{ f.help_text }}</div>{% endif %}{{ f.errors }}

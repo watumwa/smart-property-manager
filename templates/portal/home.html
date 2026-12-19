@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}My rental account{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<div><div class="spm-eyebrow">{{ lease.unit }} · {{ lease.get_status_display }}</div><h1 class="spm-page-title">{{ lease.tenant }}</h1></div>
+<div><a class="btn btn-light border" href="{% url 'tenancy-statement' lease.pk %}">Statement</a> {% if lease.agreement_file %}<a class="btn btn-outline-primary" href="{% url 'tenant-file' lease.pk %}">Agreement</a>{% endif %}</div></div>
+<section class="portal-summary mb-4">
+<div><div class="small">Total due now · UGX</div><strong class="fs-2">{{ total|floatformat:"2g" }}</strong><div class="small">Rent {{ rent|floatformat:"2g" }} · Fees {{ fees|floatformat:"2g" }}</div></div>
+<div>Next billing date<h2 class="h5 mt-2">{{ due|date:"d M Y"|default:"No upcoming period" }}</h2>Payment code <strong>{{ lease.payment_reference }}</strong></div>
+<div>Deposit held · UGX {{ held|floatformat:"2g" }}<br>Advance credit · UGX {{ credit|floatformat:"2g" }}</div>
+</section>
+<div class="row g-4"><div class="col-xl-7">
+<section class="spm-card p-4 mb-4"><h2 class="h5 fw-bold">Rent schedule</h2>
+{% for b in bills %}<div class="d-flex justify-content-between flex-wrap gap-2 py-3 border-top">
+<div>Due {{ b.due_date|date:"d M Y" }}<div class="small text-secondary">{{ b.period_start|date:"d M Y" }} – {{ b.period_end|date:"d M Y" }}</div>
+{% if b.grace_left != None %}<div class="small">Grace through {{ b.grace_deadline|date:"d M Y" }} · {{ b.grace_left }} days left</div>{% endif %}</div>
+<div><strong>UGX {{ b.total_balance|floatformat:"2g" }}</strong><div class="small">{{ b.get_status_display }}</div></div></div>
+{% empty %}<p>No bills posted yet.</p>{% endfor %}</section>
+<section class="spm-card p-4"><h2 class="h5 fw-bold">Payments and receipts</h2>
+{% for p in payments %}<div class="d-flex gap-2 flex-wrap justify-content-between border-top py-3"><div>UGX {{ p.amount|floatformat:"2g" }}<div class="small text-secondary">{{ p.payment_date|date:"d M Y" }} · {{ p.get_method_display }}</div></div>
+{% if p.status == "VERIFIED" %}<a class="btn btn-sm btn-light border align-self-center" href="{% url 'payment-receipt' p.pk %}">View receipt</a>{% else %}{{ p.get_status_display }}{% endif %}</div>{% empty %}No receipts yet.{% endfor %}</section></div>
+<div class="col-xl-5">
+<section class="spm-card p-4 mb-4"><h2 class="h5 fw-bold">Pay rent</h2>
+<p>Include <strong>{{ lease.payment_reference }}</strong> with a bank transfer. Use the bank details confirmed by your property manager.</p>
+{% if mobile and lease.status == "ACTIVE" %}<form action="{% url 'mobile-start' %}" method="post" data-confirm="Request a mobile payment?">{% csrf_token %}{{ mobile.as_p }}<button class="btn btn-primary">Request phone prompt</button></form>{% else %}<div class="small text-secondary">Mobile payments unavailable. Contact your manager for cash collection.</div>{% endif %}
+{% for attempt in attempts %}<div class="mt-2 small">{{ attempt.get_network_display }} · UGX {{ attempt.amount }} · {{ attempt.status }}</div>{% endfor %}</section>
+<section class="spm-card p-4"><h2 class="h5 fw-bold">Maintenance</h2>
+{% if lease.status == "ACTIVE" %}<form method="post" data-dirty>{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary mb-3">Report a problem</button></form>{% endif %}
+{% for repair in lease.repairs.all reversed %}<div class="border-top py-2"><strong>#{{ repair.pk }} · {{ repair.get_status_display }}</strong><p class="small">{{ repair.description }}</p></div>{% endfor %}</section></div></div>
+{% endblock %}

@@ -64,6 +64,15 @@
   .btn-primary {--bs-btn-bg:#193e6b;--bs-btn-border-color:#193e6b;--bs-btn-hover-bg:#102e53}
     .spm-content input[type=checkbox]{width:auto;display:inline-block}
     .errorlist{color:#9a2717;padding-left:1.2rem}
+    .spm-content{overflow-wrap:anywhere}.spm-main{min-width:0}.spm-content .text-white label{color:white}
+    .portal-summary{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between;color:white;background:linear-gradient(115deg,#102947,#214878);border-radius:16px;padding:26px}
+    dialog{max-width:min(94vw,440px);width:100%;border:0;border-radius:18px;padding:26px;color:#142d50;box-shadow:0 22px 90px #11264040}
+    dialog::backdrop{background:#091b39a3;backdrop-filter:blur(3px)}
+    .spm-content [aria-invalid=true]{border-color:#c76464!important;background:#fff9f9!important}
+    .spm-content textarea{max-height:125px}.spm-content [aria-busy=true]{opacity:.65;pointer-events:none}
+    .alert{border-radius:12px;border:0;border-left:4px solid currentColor}
+    .spm-content .table-responsive{max-width:100%}.spm-table td{min-width:90px;overflow-wrap:normal}
+    @media(max-width:640px){.spm-mobile-brand strong,.spm-topbar .spm-user-dot{display:none}.spm-content .d-flex{flex-wrap:wrap}.spm-content .d-flex input{min-width:0;max-width:100%}.spm-topbar .dropdown{margin-right:auto;margin-left:10px}.spm-content .spm-card{padding-inline:12px!important}.spm-content input,.spm-content select{font-size:16px}}
     @media print{.spm-sidebar,header,.no-print,form,.btn{display:none!important}.spm-main{margin:0!important}.table-responsive{overflow:visible}}
   </style>
   {% block extra_head %}{% endblock %}
@@ -75,6 +84,9 @@
       <span class="spm-brand-mark"><i class="bi bi-buildings"></i></span>
       <span>Smart Property<br><span class="fw-normal small text-white-50">Manager</span></span>
     </a>
+    {% if request.portal %}
+    <a class="spm-nav-link" href="/portal/"><i class="bi bi-house"></i>My rental</a><a class="spm-nav-link" href="/inbox/"><i class="bi bi-bell"></i>Notifications</a><a class="spm-nav-link" href="/portal/password/"><i class="bi bi-key"></i>Change password</a>
+    {% else %}
     <div class="spm-nav-label">Workspace</div>
     <nav>
       <a class="spm-nav-link {% if request.path == '/' %}active{% endif %}" href="/"><i class="bi bi-grid-1x2"></i> Dashboard</a>
@@ -92,6 +104,7 @@
       <a class="spm-nav-link" href="/admin/"><i class="bi bi-gear"></i> Admin settings</a>
       {% endif %}
     </nav>
+    <a class="spm-nav-link" href="/inbox/"><i class="bi bi-tools"></i>Requests & alerts</a>{% endif %}
     <div class="spm-sidebar-foot">
       <div class="d-flex align-items-center gap-2 mb-1"><i class="bi bi-shield-check"></i><span>Property operations</span></div>
       <span>Financial figures in UGX</span>
@@ -108,6 +121,8 @@
       <div class="dropdown d-lg-none">
         <button class="btn btn-light border" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Open navigation"><i class="bi bi-list fs-5"></i></button>
         <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 p-2">
+          <li><a class="dropdown-item" href="/inbox/">{% if request.portal %}Notifications{% else %}Requests & alerts{% endif %}</a></li>
+          {% if request.portal %}<li><a class="dropdown-item" href="/portal/">My rental</a></li><li><a class="dropdown-item" href="/portal/password/">Change password</a></li>{% else %}
           <li><a class="dropdown-item rounded-2" href="/"><i class="bi bi-grid-1x2 me-2"></i>Dashboard</a></li>
           <li><a class="dropdown-item rounded-2" href="/properties/"><i class="bi bi-buildings me-2"></i>Properties</a></li>
           <li><a class="dropdown-item rounded-2" href="/tenants/"><i class="bi bi-people me-2"></i>Tenants</a></li>
@@ -117,13 +132,14 @@
           <li><a class="dropdown-item rounded-2" href="/arrears/">Arrears &amp; penalties</a></li>
           <li><a class="dropdown-item rounded-2" href="/payments/"><i class="bi bi-wallet2 me-2"></i>Payments</a></li>
           {% if request.user.is_staff %}<li><hr class="dropdown-divider"></li><li><a class="dropdown-item rounded-2" href="/admin/"><i class="bi bi-gear me-2"></i>Admin settings</a></li>{% endif %}
-        </ul>
+        {% endif %}</ul>
       </div>
       <div class="d-flex align-items-center gap-3">
         <div class="text-end d-none d-sm-block">
           <div class="fw-semibold small">{{ request.user.get_full_name|default:request.user.username }}</div>
           <div class="text-secondary" style="font-size:.72rem">{% if request.user.is_superuser %}Administrator{% elif request.user.is_staff %}Staff{% else %}User account{% endif %}</div>
         </div>
+        <a href="/inbox/" class="btn btn-light border position-relative" aria-label="Notifications, {{ unread }} new"><i class="bi bi-bell"></i>{% if unread %}<span class="badge rounded-pill text-bg-danger position-absolute top-0 start-100 translate-middle">{{ unread }}</span>{% endif %}</a>
         <span class="spm-user-dot">{{ request.user.username|slice:":1"|upper }}</span>
         <form method="post" action="/accounts/logout/" class="m-0">
           {% csrf_token %}
@@ -136,7 +152,7 @@
       {% if messages %}
         {% for message in messages %}
           <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
-            {{ message }}
+            <i class="bi {% if message.level == 40 %}bi-exclamation-circle{% elif message.level == 25 %}bi-check-circle{% else %}bi-info-circle{% endif %} me-2"></i>{{ message }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
           </div>
         {% endfor %}
@@ -146,6 +162,7 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% include 'core/interactions.html' %}
 {% block extra_js %}{% endblock %}
 </body>
 </html>

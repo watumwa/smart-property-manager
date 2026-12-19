@@ -1,7 +1,9 @@
 from decimal import Decimal
+from uuid import UUID, uuid4
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -10,7 +12,7 @@ from core.access import is_manager, visible_properties
 from tenants.models import Tenancy
 
 from .forms import CashPaymentForm, StatementUploadForm, TransactionMatchForm
-from .models import BankTransaction, Payment
+from .models import BankTransaction, CashSubmission, Payment
 from .services import (
     import_equity_statement,
     match_transaction,
@@ -20,7 +22,7 @@ from .services import (
 
 
 @login_required
-def payment_list(request):
+def payment_list(request, cash_form=None):
     allowed_properties = visible_properties(request.user)
     payments = (
         Payment.objects.select_related(
@@ -53,18 +55,40 @@ def payment_list(request):
             .order_by("unit__property__name", "unit__unit_number")
         )
 
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
+    q = request.GET.get("q", "").strip()
+    state = request.GET.get("state", "")
+    records = payments
+    if q:
+        records = records.filter(
+            Q(receipt_number__icontains=q)
+            | Q(bank_reference__icontains=q)
+            | Q(tenancy__tenant__full_name__icontains=q)
+            | Q(tenancy__unit__unit_number__icontains=q)
+            | Q(tenancy__payment_reference__icontains=q)
+        )
+    if state in dict(Payment.STATUS):
+        records = records.filter(status=state)
     return render(
         request,
         "rent/payments.html",
         {
-            "payments": payments,
+            "payments": Paginator(records, 25).get_page(request.GET.get("page")),
+            "q": q,
+            "state": state,
+            "states": Payment.STATUS,
             "verified_total": verified_total,
             "pending_count": payments.filter(status="PENDING").count(),
             "unmatched_transactions": unmatched_transactions,
             "unmatched_count": unmatched_transactions.count(),
             "matchable_tenancies": matchable_tenancies,
             "statement_form": StatementUploadForm(),
-            "cash_form": CashPaymentForm(
+            "submission": uuid4(),
+            "cash_form": cash_form
+            if cash_form is not None
+            else CashPaymentForm(
                 properties=allowed_properties,
                 initial={"tenancy": request.GET.get("lease")},
             ),
@@ -79,6 +103,9 @@ def record_cash(request):
     allowed_properties = visible_properties(request.user)
     form = CashPaymentForm(request.POST, properties=allowed_properties)
     if not form.is_valid():
+        if request.POST.get("submission") and "tenancy" not in form.errors:
+            messages.error(request, "Check the highlighted cash receipt fields.")
+            return payment_list(request, cash_form=form)
         messages.error(
             request,
             " ".join(error for errors in form.errors.values() for error in errors),
@@ -86,13 +113,21 @@ def record_cash(request):
         return redirect("payment-list")
 
     try:
-        payment = record_cash_payment(
-            tenancy=form.cleaned_data["tenancy"],
-            amount=form.cleaned_data["amount"],
-            payment_date=form.cleaned_data["payment_date"],
-            payer_name=form.cleaned_data["payer_name"],
-            source_note=form.cleaned_data["source_note"],
-            user=request.user,
+        key = UUID(request.POST.get("submission", ""))
+        with transaction.atomic():
+            payment = record_cash_payment(
+                tenancy=form.cleaned_data["tenancy"],
+                amount=form.cleaned_data["amount"],
+                payment_date=form.cleaned_data["payment_date"],
+                payer_name=form.cleaned_data["payer_name"],
+                source_note=form.cleaned_data["source_note"],
+                user=request.user,
+            )
+            CashSubmission.objects.create(key=key, payment=payment)
+    except IntegrityError:
+        messages.warning(
+            request,
+            "Receipt already submitted or conflicting. Review Payments before trying again.",
         )
     except ValueError as exc:
         messages.error(request, str(exc))
@@ -186,6 +221,9 @@ def verify_payment(request, pk):
     if not is_manager(request.user):
         messages.error(request, "Only a manager can verify payments.")
         return redirect("payment-list")
+    if payment.method == "CASH" and payment.recorded_by_id == request.user.pk:
+        messages.error(request, "A different manager must verify this cash receipt.")
+        return redirect("payment-list")
     try:
         verify_and_allocate(payment, request.user)
         messages.success(request, "Payment verified and allocated.")
@@ -209,6 +247,10 @@ def payment_receipt(request, pk):
         ),
         pk=pk,
         status="VERIFIED",
-        tenancy__unit__property__in=visible_properties(request.user),
+        **(
+            {"tenancy_id": request.portal.tenancy_id}
+            if request.portal
+            else {"tenancy__unit__property__in": visible_properties(request.user)}
+        ),
     )
     return render(request, "rent/payment_receipt.html", {"payment": payment})

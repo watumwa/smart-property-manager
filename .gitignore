@@ -14,3 +14,4 @@ staticfiles/
 .vscode/
 .idea/
 *.log
+/agreements/

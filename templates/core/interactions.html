@@ -1,0 +1,42 @@
+<dialog id="review" aria-labelledby="review-title">
+<div class="spm-eyebrow mb-2">Review action</div><h2 class="h5 fw-bold" id="review-title"></h2><p id="review-details" class="text-secondary"></p>
+<div class="d-flex justify-content-end gap-2"><button class="btn btn-light border" type="button" id="review-cancel" autofocus>Go back</button><button type="button" class="btn btn-primary" id="review-ok">Confirm</button></div>
+</dialog>
+<script>
+(()=>{
+const dialog=document.querySelector('#review');
+let pending,trigger,approved=false,dirty=false;
+document.querySelectorAll('form[data-dirty]').forEach(f=>f.addEventListener('input',()=>dirty=true));
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+document.querySelector('#review-cancel').onclick=()=>dialog.close();
+document.querySelector('#review-ok').onclick=()=>{
+ dialog.close();approved=true;pending.requestSubmit(trigger||undefined);approved=false;
+};
+document.addEventListener('submit',e=>{
+ const f=e.target;
+ if(f.dataset.sent){e.preventDefault();return}
+ if(f.dataset.confirm&&!approved){
+  e.preventDefault();pending=f;trigger=e.submitter;
+  const action=f.elements.namedItem('action');
+  const label=action?.selectedOptions?.[0]?.textContent||trigger?.textContent.trim()||'Confirm';
+  document.querySelector('#review-title').textContent=f.dataset.confirm;
+  const values=[f.querySelector('#preview')?.textContent,f.elements.tenancy?.selectedOptions?.[0]?.textContent,f.elements.amount?.value?'UGX '+Number(f.elements.amount.value).toLocaleString('en-UG'):null,f.elements.reason?.value];
+  document.querySelector('#review-details').textContent=[label,...values].filter(Boolean).join(' · ');
+  document.querySelector('#review-ok').textContent=label;
+  dialog.showModal();return;
+ }
+ dirty=false;
+ if(f.method=='post'){f.dataset.sent='1';f.setAttribute('aria-busy','true')}
+});
+window.addEventListener('pageshow',()=>document.querySelectorAll('[data-sent]').forEach(f=>{delete f.dataset.sent;f.removeAttribute('aria-busy')}));
+const invalid=document.querySelector('[aria-invalid=true]');if(invalid){invalid.closest('details')?.setAttribute('open','');invalid.focus()}
+const select=document.querySelector('select[name=action]');
+if(select){
+ const sync=()=>{for(const name of ['reference','amount','month']){
+ const el=select.form.elements[name], visible={reference:['RECEIPT','REFUND','DEDUCTION'],amount:['RECEIPT','REFUND','DEDUCTION','RATE'],month:['RATE','CUTOVER']}[name].includes(select.value);
+ el.disabled=!visible;el.required=visible;el.closest('[class*="col-md"]').hidden=!visible;
+ }};
+ select.onchange=sync;sync();
+}
+})();
+</script>

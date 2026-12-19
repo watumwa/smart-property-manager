@@ -1,10 +1,10 @@
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, render
 
-from core.access import visible_properties
+from core.access import is_manager, visible_properties
 from payments.models import Payment
 from rent.models import RentCharge
 
@@ -29,7 +29,29 @@ def tenant_list(request):
             )
         )
     )
-    return render(request, "tenants/list.html", {"tenants": tenants})
+    q = request.GET.get("q", "").strip()
+    if is_manager(request.user):
+        tenants = Tenant.objects.prefetch_related(
+            Prefetch(
+                "tenancies", queryset=visible_tenancies, to_attr="visible_tenancies"
+            )
+        )
+    if q:
+        tenants = tenants.filter(
+            Q(full_name__icontains=q)
+            | Q(phone__icontains=q)
+            | Q(
+                tenancies__in=visible_tenancies.filter(
+                    Q(payment_reference__icontains=q)
+                    | Q(unit__unit_number__icontains=q)
+                )
+            )
+        ).distinct()
+    return render(
+        request,
+        "tenants/list.html",
+        dict(tenants=tenants, manager=is_manager(request.user), q=q),
+    )
 
 
 @login_required
@@ -37,7 +59,11 @@ def tenancy_statement(request, pk):
     tenancy = get_object_or_404(
         Tenancy.objects.select_related("tenant", "unit__property"),
         pk=pk,
-        unit__property__in=visible_properties(request.user),
+        **(
+            {"id": request.portal.tenancy_id}
+            if request.portal
+            else {"unit__property__in": visible_properties(request.user)}
+        ),
     )
     charges = list(
         RentCharge.objects.filter(tenancy=tenancy)

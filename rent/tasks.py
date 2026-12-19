@@ -12,4 +12,8 @@ def generate_current_month_rent():
 @shared_task
 def assess_current_late_fees():
     recover()
-    return len(assess_late_fees())
+    from tenants.notices import reminders
+
+    count = len(assess_late_fees())
+    reminders()
+    return count

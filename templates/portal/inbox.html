@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="spm-eyebrow">Updates</div>
+{% if request.portal %}
+<h1 class="spm-page-title mb-3">Notifications</h1>
+{% if unread %}<form method="post" class="mb-3">{% csrf_token %}<button class="btn btn-light border">Mark all as read</button></form>{% endif %}
+{% for note in notes %}<article class="spm-card p-3 mb-2"><div class="small text-secondary">{% if not note.read_at %}<span class="badge text-bg-primary">New</span>{% endif %} {{ note.created_at|date:"d M Y · H:i" }}</div>{{ note.message }}</article>{% empty %}<div class="spm-card p-4">Your rent reminders, receipt confirmations and maintenance updates will appear here.</div>{% endfor %}
+{% else %}
+<h1 class="spm-page-title mb-4">Notifications</h1>
+{% if pending %}<a class="spm-card d-block p-3 mb-3" href="/payments/?state=PENDING">{{ pending }} payment{{ pending|pluralize }} awaiting verification →</a>{% endif %}
+{% for attempt in reviews %}<div class="alert alert-warning">Review mobile payment {{ attempt.reference }} · {{ attempt.tenancy }} · UGX {{ attempt.amount }} with the provider before posting.</div>{% endfor %}
+<h2 class="h5">Maintenance requests</h2>
+{% for r in repairs %}<section class="spm-card p-4 mb-3"><div class="small text-secondary">#{{ r.pk }} · {{ r.created_at|date:"d M Y" }} · {{ r.get_priority_display }} priority</div>
+<h2 class="h5 mt-2">{{ r.unit }} · {{ r.reported_by }}</h2><p>{{ r.description }}</p>
+{% if manager %}<form method="post" class="d-flex gap-2" data-confirm="Update this request and notify the tenant?">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><select aria-label="Request status" name="status">{% for key,label in statuses %}<option value="{{ key }}" {% if key == r.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn btn-primary">Update</button></form>{% else %}{{ r.get_status_display }}{% endif %}</section>
+{% empty %}<div class="spm-card p-4">No tenant requests for your properties.</div>{% endfor %}{% endif %}
+{% endblock %}

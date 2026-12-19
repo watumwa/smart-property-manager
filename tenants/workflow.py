@@ -139,7 +139,7 @@ def onboard(request, existing=False):
     allowed = visible_properties(request.user)
     data = request.POST if request.method == "POST" else None
     tenant = TenantForm(data)
-    form = Agreement(data, request.FILES)
+    form = Agreement(data, request.FILES or None)
     form.fields["unit"].queryset = (
         Unit.objects.filter(
             property__in=allowed, property__status="ACTIVE", status="VACANT"
@@ -159,6 +159,10 @@ def onboard(request, existing=False):
         )
         form.fields["tenant"] = forms.ModelChoiceField(queryset=options)
     person_valid = existing or tenant.is_valid()
+    form.fields["start_date"].required = True
+    form.fields["start_date"].widget.attrs["max"] = timezone.localdate().isoformat()
+    if existing:
+        form.order_fields(["tenant"])
     if form.is_valid() and person_valid:
         try:
             with transaction.atomic():
@@ -207,6 +211,15 @@ def onboard(request, existing=False):
                         "Opening deposit",
                     )
                 audit(request.user, lease, "ACTIVATE", start=str(start))
+                messages.success(
+                    request,
+                    f"{lease.unit} assigned to {lease.tenant}. "
+                    + (
+                        "Cash is pending separate verification."
+                        if d.get("initial_cash")
+                        else "Agreement activated."
+                    ),
+                )
                 return redirect("tenancy-statement", pk=lease.pk)
         except IntegrityError:
             form.add_error(
@@ -218,7 +231,12 @@ def onboard(request, existing=False):
     return render(
         request,
         "tenants/onboard.html",
-        dict(form=form, tenant=None if existing else tenant),
+        dict(
+            form=form,
+            tenant=None if existing else tenant,
+            rates={u.pk: str(u.monthly_rent) for u in form.fields["unit"].queryset},
+            today=timezone.localdate(),
+        ),
     )
 
 
@@ -308,6 +326,8 @@ def adjust(user, pk, data):
             pk=int(target),
             status="VERIFIED" if action == "REVERSE" else "PENDING",
         )
+        if payment.method == "MOBILE":
+            raise ValueError("Resolve provider payments through settlement review.")
         payment.status = "REVERSED" if action == "REVERSE" else "REJECTED"
         payment.save(update_fields=["status", "updated_at"])
         if payment.bank_reference:
@@ -336,6 +356,7 @@ def adjust(user, pk, data):
             lease.status != "ACTIVE"
             or not lease.start_date
             or lease.start_date > today
+            or lease.attempts.filter(status__in=["PENDING", "REVIEW"]).exists()
             or held(lease)
             or lease.payments.filter(status="PENDING").exists()
             or lease.rent_charges.filter(period_start__gt=today).exists()
@@ -365,7 +386,23 @@ def adjust(user, pk, data):
 def change(request, pk):
     try:
         adjust(request.user, pk, request.POST)
-        messages.success(request, "Account updated.")
+        from uuid import uuid4
+
+        from .notices import notify
+
+        label = {
+            "REVERSE": "Payment reversed",
+            "REJECT": "Payment rejected",
+            "WAIVE": "Daily fee waived",
+            "RATE": "Rent change scheduled",
+            "EXIT": "Tenancy closed",
+            "REFUND": "Deposit refunded",
+            "DEDUCTION": "Deposit deduction recorded",
+            "RECEIPT": "Deposit received",
+            "CUTOVER": "Billing recovery scheduled",
+        }.get(request.POST.get("action"), "Account updated")
+        notify(pk, str(uuid4()), label + ". View your statement for details.")
+        messages.success(request, label + ".")
     except IntegrityError:
         messages.error(request, "Duplicate entry. No changes saved.")
     except (ValueError, forms.ValidationError) as exc:

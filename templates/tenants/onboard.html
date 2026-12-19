@@ -3,26 +3,32 @@
 {% block content %}
 <div class="spm-eyebrow">Tenants / New agreement</div>
 <h1 class="spm-page-title mb-4">Register a move-in</h1>
-<form method="post" enctype="multipart/form-data">{% csrf_token %}
-{% if tenant %}<section class="spm-card p-4 mb-3"><h2 class="h5">Tenant details</h2>
-<div class="row g-3">{{ tenant.non_field_errors }}{% for f in tenant %}<div class="col-md-6">{{ f.label_tag }}{{ f }}{{ f.errors }}</div>{% endfor %}</div></section>{% endif %}
-<section class="spm-card p-4 mb-3"><h2 class="h5">Agreement and opening payments</h2>
+<form data-dirty data-confirm="Activate this agreement and create bills from move-in?" method="post" enctype="multipart/form-data">{% csrf_token %}
+<nav class="d-flex gap-2 mb-3 flex-wrap" aria-label="Move-in steps" id="steps"></nav>
+{% if tenant %}<section data-step="Tenant" class="spm-card p-4 mb-3"><h2 class="h5">Tenant details</h2>
+<div class="row g-3">{{ tenant.non_field_errors }}{% for f in tenant %}<div class="col-md-6">{% include "core/field.html" %}</div>{% endfor %}</div></section>{% endif %}
+<section data-step="Agreement" class="spm-card p-4 mb-3"><h2 class="h5">Rental agreement</h2>
 <p class="small text-secondary">Amounts in UGX. Leave the billing day blank for monthly anniversaries. The first period runs from move-in to the day before next month’s billing date. Enter the agreed first rent for a different billing day.</p>
-{{ form.non_field_errors }}<div class="row g-3">{% for f in form %}<div class="col-md-6 col-xl-4">{{ f.label_tag }} {{ f }}{{ f.errors }}</div>{% endfor %}</div></section>
-<section class="p-4 rounded-3 text-white mb-3" style="background:#142D50">
+{{ form.non_field_errors }}<div class="row g-3">{% for f in form %}{% if f.name == 'grace_days' %}</div></section>
+<section data-step="Payments" class="spm-card p-4 mb-3"><h2 class="h5">Penalties and opening payments</h2><p class="small text-secondary">Only enter cash physically received. Leave optional payments blank if no cash was collected.</p><div class="row g-3">{% endif %}<div class="col-md-6 col-xl-4">{% include "core/field.html" %}</div>{% endfor %}</div></section>
+<section data-step="Review" class="p-4 rounded-3 text-white mb-3" style="background:#142D50">
 <h2 class="h5">Review before activation</h2>
 <p id="preview" aria-live="polite"></p>
 <label><input type="checkbox" name="confirm" required> I confirm the rent and penalty terms for every period from move-in through today. Activation creates those bills. Cash awaits verification.</label>
 <p class="small mt-2">For new agreements only. Existing paid periods must be reconciled before importing an older agreement.</p>
 <button class="btn btn-light">Activate tenancy</button> <a class="btn btn-link text-white" href="/tenants/">Cancel</a>
-</section></form>
+</section>
+<div id="controls" hidden class="text-end"><button class="btn btn-light border" type="button" id="back">Back</button> <button class="btn btn-primary px-4" id="forward" type="button">Continue</button></div></form>
+{{ rates|json_script:"rates" }}
 {% endblock %}
 {% block extra_js %}
 <script>
 const field = name => document.getElementById("id_"+name);
 function preview(){
  const start=field("start_date").valueAsDate;
- if(!start)return;
+ if(!start){document.getElementById("preview").textContent="Enter the move-in date to see the first payment deadline.";return;}
+ const unit=field("unit").selectedOptions[0]?.textContent||"";
+ const tenant=field("full_name")?.value||field("tenant")?.selectedOptions[0]?.textContent||"";
  const day=Number(field("due_day").value)||start.getUTCDate();
  const next=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+2,0));
  next.setUTCDate(Math.min(day,next.getUTCDate()));
@@ -31,8 +37,35 @@ function preview(){
  const first=new Date(Math.min(+due,end?+end+86400000:Infinity));
  const deadline=new Date(+first+86400000*(Number(field("grace_days").value)+1));
  const fmt=d=>d.toLocaleDateString("en-GB",{timeZone:"UTC",dateStyle:"medium"});
- document.getElementById("preview").textContent="First rent UGX "+Number(field("first_amount").value||field("monthly_rent").value).toLocaleString("en-UG")+" due "+fmt(first)+(field("penalties_enabled").checked?" · First penalty "+fmt(deadline):" · Penalties off");
+ document.getElementById("preview").textContent=tenant+" · "+unit+" · Move-in "+fmt(start)+" · First rent UGX "+Number(field("first_amount").value||field("monthly_rent").value).toLocaleString("en-UG")+" due "+fmt(first)+(field("penalties_enabled").checked?" · First penalty "+fmt(deadline)+" at UGX "+field("daily_late_fee").value+" per day":" · Penalties off")+" · Rent cash "+(field("initial_cash").value||0)+" · Deposit received "+(field("deposit_cash")?.value||0);
+ const today=new Date("{{ today|date:'Y-m-d' }}T00:00:00Z");
+ const count=Math.max(1,(today.getUTCFullYear()-start.getUTCFullYear())*12+today.getUTCMonth()-start.getUTCMonth()+1-(today.getUTCDate()<Math.min(day,new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,0)).getUTCDate())?1:0));
+ document.getElementById("preview").textContent+=" · "+count+" rental period(s) will be billed.";
 }
-document.addEventListener("input",preview);preview();
+
+const rates=JSON.parse(document.getElementById("rates").textContent);
+field("unit").addEventListener("change",()=>{field("monthly_rent").value=rates[field("unit").value]||"";preview()});
+const steps=[...document.querySelectorAll("[data-step]")],form=steps[0].closest("form");
+const nav=document.getElementById("steps"),controls=document.getElementById("controls"),forward=document.getElementById("forward"),back=document.getElementById("back");
+let index=0;
+function show(i){
+ index=i;
+ steps.forEach((section,j)=>{section.hidden=j!==i;nav.children[j].className="btn btn-sm "+(j===i?"btn-primary":"btn-light border");nav.children[j].disabled=j>i;});
+ back.hidden=i===0;forward.hidden=i===steps.length-1;
+ preview();
+}
+steps.forEach((section,i)=>{
+ const button=document.createElement("button");button.type="button";button.textContent=(i+1)+" · "+section.dataset.step;button.onclick=()=>show(i);nav.append(button)
+});
+controls.hidden=false;
+back.onclick=()=>show(index-1);
+forward.onclick=()=>{
+ const bad=steps[index].querySelector(":invalid");
+ if(bad){bad.reportValidity();return}
+ show(index+1);
+};
+form.addEventListener('invalid',e=>{const n=steps.indexOf(e.target.closest('[data-step]'));if(n>=0&&steps[n].hidden&&!form.dataset.checking){form.dataset.checking="1";show(n);setTimeout(()=>delete form.dataset.checking,0)}},true);
+document.addEventListener("input",preview);
+show(Math.max(0,steps.findIndex(s=>s.querySelector(".errorlist"))));
 </script>
 {% endblock %}

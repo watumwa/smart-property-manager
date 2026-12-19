@@ -3,25 +3,56 @@ from pathlib import Path
 
 from celery.schedules import crontab
 from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("SECRET_KEY", "unsafe-development-key-change-me")
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
-ALLOWED_HOSTS = [x for x in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if x]
+ALLOWED_HOSTS = [
+    x for x in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if x
+]
 INSTALLED_APPS = [
-    "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
-    "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "core", "accounts", "properties", "tenants", "rent", "payments", "operations",
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "core",
+    "accounts",
+    "properties",
+    "tenants",
+    "rent",
+    "payments",
+    "operations",
 ]
 MIDDLEWARE = [
-    "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.middleware.common.CommonMiddleware", "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware", "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "tenants.portal.PortalBoundary",
+    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 ROOT_URLCONF = "config.urls"
-TEMPLATES = [{"BACKEND":"django.template.backends.django.DjangoTemplates", "DIRS":[BASE_DIR/"templates"], "APP_DIRS":True,
- "OPTIONS":{"context_processors":["django.template.context_processors.debug","django.template.context_processors.request","django.contrib.auth.context_processors.auth","django.contrib.messages.context_processors.messages"]}}]
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "tenants.portal.badge",
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ]
+        },
+    }
+]
 WSGI_APPLICATION = "config.wsgi.application"
 DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").lower()
 
@@ -46,25 +77,27 @@ elif DB_ENGINE in {"postgres", "postgresql"}:
 else:
     raise ValueError("DB_ENGINE must be 'sqlite', 'postgres', or 'postgresql'.")
 AUTH_PASSWORD_VALIDATORS = [
- {"NAME":"django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
- {"NAME":"django.contrib.auth.password_validation.MinimumLengthValidator"},
- {"NAME":"django.contrib.auth.password_validation.CommonPasswordValidator"},
- {"NAME":"django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"
+    },
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
-LANGUAGE_CODE="en-us"
-TIME_ZONE=os.getenv("TIME_ZONE","Africa/Kampala")
-USE_I18N=True
-USE_TZ=True
-STATIC_URL="static/"
-STATIC_ROOT=BASE_DIR/"staticfiles"
-DEFAULT_AUTO_FIELD="django.db.models.BigAutoField"
-LOGIN_URL="login"
-LOGIN_REDIRECT_URL="/"
-LOGOUT_REDIRECT_URL="/accounts/login/"
-SESSION_COOKIE_HTTPONLY=True
-CSRF_COOKIE_HTTPONLY=True
-SECURE_CONTENT_TYPE_NOSNIFF=True
-X_FRAME_OPTIONS="DENY"
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = os.getenv("TIME_ZONE", "Africa/Kampala")
+USE_I18N = True
+USE_TZ = True
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/accounts/login/"
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
 
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0")
@@ -79,3 +112,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=0, minute=15),
     },
 }
+
+RENT_PROVIDER = os.getenv("RENT_PROVIDER", "")
+RENT_MERCHANT = os.getenv("RENT_MERCHANT", "")
+CELERY_BEAT_SCHEDULE["mobile-status"] = {
+    "task": "payments.tasks.check_mobile",
+    "schedule": 60.0,
+}
+MESSAGE_TAGS = {40: "danger"}

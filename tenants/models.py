@@ -175,3 +175,26 @@ class DepositEntry(TimeStampedModel):
                 condition=Q(amount__gt=0), name="positive_deposit_event"
             )
         ]
+
+
+class PortalAccount(TimeStampedModel):
+    tenancy = models.OneToOneField(
+        Tenancy, on_delete=models.PROTECT, related_name="portal"
+    )
+    user = models.OneToOneField(
+        "auth.User", on_delete=models.PROTECT, related_name="rental_account"
+    )
+    must_change = models.BooleanField(default=True)
+
+
+class Notice(TimeStampedModel):
+    user = models.ForeignKey(
+        "auth.User", on_delete=models.CASCADE, related_name="rental_notices"
+    )
+    event = models.CharField(max_length=160)
+    message = models.CharField(max_length=400)
+    read_at = models.DateTimeField(null=True)
+
+    class Meta:
+        unique_together = ("user", "event")
+        ordering = ("-pk",)

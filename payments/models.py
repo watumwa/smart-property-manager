@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from django.core.validators import MinValueValidator
@@ -17,6 +18,7 @@ class Payment(TimeStampedModel):
         ("REVERSED", "Reversed"),
     ]
     METHOD = [
+        ("MOBILE", "Mobile money"),
         ("CASH", "Cash"),
         ("BANK_TRANSFER", "Bank transfer"),
         ("MANUAL_BANK", "Manual bank reconciliation"),
@@ -178,3 +180,31 @@ class BankTransaction(TimeStampedModel):
         choices=RECONCILIATION_STATUS,
         default="UNMATCHED",
     )
+
+
+class CollectionAttempt(TimeStampedModel):
+    reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    tenancy = models.ForeignKey(
+        Tenancy, on_delete=models.PROTECT, related_name="attempts"
+    )
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    phone = models.CharField(max_length=13)
+    network = models.CharField(
+        max_length=10, choices=[("MTN", "MTN MoMo"), ("AIRTEL", "Airtel Money")]
+    )
+    status = models.CharField(max_length=12, default="PENDING")
+    payment = models.OneToOneField(Payment, null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenancy"],
+                condition=Q(status="PENDING"),
+                name="single_pending_mobile_request",
+            )
+        ]
+
+
+class CashSubmission(models.Model):
+    key = models.UUIDField(primary_key=True)
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT)
