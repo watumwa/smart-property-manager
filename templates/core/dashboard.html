@@ -21,10 +21,10 @@
 <a class="spm-card" href="/reports/"><i class="bi bi-bar-chart-line"></i>Reports</a>
 </nav>
 <section class="portal-summary mb-3">
-  <div><div>Verified receipts this month</div><strong class="fs-2">{{ received|report_value }}</strong><div class="small">Rent {{ rent_received|report_value }} · Fees {{ fees_received|report_value }} · Credit {{ credit|report_value }}</div></div>
+  <div><div>Verified payments this month</div><strong class="fs-2">{{ received|report_value }}</strong><div class="small">Rent {{ rent_received|report_value }} · Fees {{ fees_received|report_value }} · Credit {{ credit|report_value }}</div></div>
   <div style="min-width:min(290px,100%)">Rent paid against this month’s bills
   <div class="fs-3 fw-bold">{% if rate != None %}{{ rate }}%{% else %}No bills due{% endif %}</div>
-  <div class="progress my-2" style="height:7px"><div class="progress-bar" style="background:#79ddc8;width:{{ rate|default:0 }}%"></div></div>
+  <div class="progress my-2" style="height:7px"><div class="progress-bar" style="background:#527e73;width:{{ rate|default:0 }}%"></div></div>
   <div class="small">{{ covered|report_value }} of {{ billed|report_value }} due through today</div></div>
 </section>
 <div class="row g-3 mb-4">
@@ -32,7 +32,7 @@
 <div class="spm-stat-label"><i class="bi bi-wallet2 me-2"></i>Outstanding through today</div><div class="spm-stat-value">{{ outstanding|report_value }}</div>
 <div class="small text-secondary mt-2">Includes {{ late_fee_outstanding|report_value }} unpaid penalties</div></a></div>
 <div class="col-md-4"><a href="/reports/?report=arrears" class="spm-card spm-stat d-block text-reset text-decoration-none">
-<div class="spm-stat-label"><i class="bi bi-clock-history me-2"></i>Past the grace period</div><div class="spm-stat-value text-danger">{{ arrears|report_value }}</div>
+<div class="spm-stat-label"><i class="bi bi-clock-history me-2"></i>Overdue rent and penalties</div><div class="spm-stat-value text-danger">{{ arrears|report_value }}</div>
 <div class="small text-secondary mt-2">{{ overdue_count }} overdue bill{{ overdue_count|pluralize }} across all months</div></a></div>
 <div class="col-md-4"><a href="/reports/?report=occupancy" class="spm-card spm-stat d-block text-reset text-decoration-none">
 <div class="spm-stat-label"><i class="bi bi-buildings me-2"></i>Occupied units</div><div class="spm-stat-value">{{ occupied_count }} / {{ unit_count }}</div>
@@ -42,7 +42,7 @@
 {% include "core/trend.html" %}
 </div><div class="row g-3 mb-4">
 <section class="col-lg-6"><div class="spm-card p-4 h-100"><div class="d-flex justify-content-between mb-3"><h2 class="h5 fw-bold">Payment methods</h2><a href="/reports/?report=methods">Details</a></div>
-{% for r in methods %}<div class="d-flex justify-content-between mt-2"><span>{{ r.0 }} · {{ r.1 }}</span><strong>{{ r.5|report_value }}</strong></div><div class="progress my-2" style="height:7px"><div class="progress-bar" style="background:#225185;width:{% widthratio r.5 received 100 %}%"></div></div>
+{% for r in methods %}<div class="d-flex justify-content-between mt-2"><span>{{ r.0 }} · {{ r.1 }}</span><strong>{{ r.5|report_value }}</strong></div><div class="progress my-2" style="height:7px"><div class="progress-bar" style="background:#527e73;width:{% widthratio r.5 received 100 %}%"></div></div>
 {% empty %}<p class="text-secondary">No verified receipts this month.</p>{% endfor %}</div></section>
 <section class="col-lg-6"><div class="spm-card p-4 h-100"><div class="d-flex justify-content-between mb-3"><h2 class="h5 fw-bold">Days past grace</h2><a href="/arrears/">Review bills</a></div>
 {% for label,value in ageing.items %}<div class="d-flex align-items-center gap-3 mb-2"><span style="min-width:60px">{{ label }}</span><div class="progress flex-grow-1" style="height:7px"><div class="progress-bar" style="background:#c16a38;width:{% widthratio value arrears 100 %}%"></div></div><strong>{{ value|report_value }}</strong></div>{% endfor %}</div></section>

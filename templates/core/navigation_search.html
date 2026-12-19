@@ -1,0 +1,17 @@
+<dialog id="spm-search" aria-labelledby="spm-search-title">
+<div class="d-flex align-items-center justify-content-between mb-3"><h2 id="spm-search-title" class="h5 mb-0">Find a page</h2><button type="button" class="btn-close" aria-label="Close"></button></div>
+<input id="spm-search-query" class="form-control" type="search" placeholder="Search navigation…" aria-label="Search navigation" autocomplete="off">
+<p class="small text-secondary mt-2">Search available pages. Use arrow keys and Enter to open.</p>
+<div id="spm-search-results" class="d-grid gap-1"></div>
+<p id="spm-search-empty" class="text-secondary small mt-3" hidden>No matching pages.</p>
+</dialog>
+<script>
+(()=>{const dialog=document.getElementById('spm-search'), trigger=document.getElementById('spm-search-open'), input=document.getElementById('spm-search-query'), results=document.getElementById('spm-search-results'), empty=document.getElementById('spm-search-empty');if(!dialog.showModal){trigger.hidden=true;return}
+const links=[...document.querySelectorAll('#navigation a.spm-nav-link')];let matches=[];
+function render(){results.replaceChildren();const q=input.value.trim().toLowerCase();matches=links.filter(a=>a.textContent.trim().toLowerCase().includes(q)).map(a=>{const link=document.createElement('a');link.href=a.href;link.className='spm-search-result';link.textContent=a.textContent.trim();results.append(link);return link});empty.hidden=matches.length>0}
+function open(){if(dialog.open||document.querySelector('dialog[open]'))return;input.value='';render();dialog.showModal();input.focus()}
+trigger.onclick=open;dialog.querySelector('.btn-close').onclick=()=>dialog.close();input.addEventListener('input',render);
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open()}});
+dialog.addEventListener('keydown',e=>{const i=matches.indexOf(document.activeElement);if(e.key==='ArrowDown'&&matches.length){e.preventDefault();matches[Math.min(i+1,matches.length-1)].focus()}else if(e.key==='ArrowUp'){e.preventDefault();if(i<=0)input.focus();else matches[i-1].focus()}else if(e.key==='Enter'&&document.activeElement===input&&matches.length){e.preventDefault();matches[0].click()}});
+})();
+</script>

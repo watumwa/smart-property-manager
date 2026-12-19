@@ -130,6 +130,7 @@
       <div class="d-none d-lg-block text-secondary small"><i class="bi bi-calendar3 me-2"></i>{% now "l, d F Y" %}</div>
       <button class="btn btn-light border d-lg-none me-auto ms-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#navigation" aria-controls="navigation" aria-label="Open navigation"><i class="bi bi-list fs-5"></i></button>
       <div class="d-flex align-items-center gap-3">
+        <button type="button" id="spm-search-open" class="btn btn-light border" aria-label="Find a page" aria-keyshortcuts="Control+k Meta+k"><i class="bi bi-search"></i><span class="d-none d-xl-inline ms-2">Find a page</span><kbd class="d-none d-xl-inline ms-2">Ctrl K</kbd></button>
         <div class="text-end d-none d-sm-block">
           <div class="fw-semibold small">{{ request.user.get_full_name|default:request.user.username }}</div>
           <div class="text-secondary" style="font-size:.72rem">{% if request.portal %}Tenant{% elif request.user.is_superuser %}Administrator{% elif request.user.staff_profile.role == "MANAGER" %}Manager{% elif request.user.is_staff %}Staff{% else %}User account{% endif %}</div>
@@ -160,6 +161,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 {% block panel %}{% endblock %}
 {% include 'core/interactions.html' %}
+{% include 'core/navigation_search.html' %}
 {% include 'core/pwa_script.html' %}
 {% block extra_js %}{% endblock %}
 </body>
