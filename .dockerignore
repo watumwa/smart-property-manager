@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+**/__pycache__
+*.pyc
+.venv
+venv
+media
+staticfiles
+celerybeat-schedule*
+.pytest_cache

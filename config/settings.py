@@ -157,3 +157,29 @@ UNFOLD = {
 }
 
 CELERY_BEAT_SCHEDULE["receipt-sms"] = {"task":"payments.receipt_delivery.deliver_receipts","schedule":60.0}
+
+# Explicit production mode; local development retains its existing defaults.
+PRODUCTION = os.getenv("PRODUCTION", "0") == "1"
+ALLOWED_HOSTS = [host.strip() for host in ALLOWED_HOSTS if host.strip()]
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
+MEDIA_URL = "/media/"
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    DATABASES["default"]["OPTIONS"] = {"sslmode": os.getenv("DB_SSLMODE", "prefer")}
+    DATABASES["default"]["CONN_MAX_AGE"] = int(os.getenv("DB_CONN_MAX_AGE", "60"))
+    DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+if PRODUCTION:
+    from django.core.exceptions import ImproperlyConfigured
+    if DEBUG or len(SECRET_KEY) < 50 or SECRET_KEY == "unsafe-development-key-change-me":
+        raise ImproperlyConfigured("Production requires DEBUG=False and a strong SECRET_KEY.")
+    if DB_ENGINE not in ("postgres", "postgresql") or not all(os.getenv(k) for k in ("DB_HOST","DB_NAME","DB_USER","DB_PASSWORD")):
+        raise ImproperlyConfigured("Production requires explicit PostgreSQL credentials.")
+    if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
+        raise ImproperlyConfigured("Configure explicit ALLOWED_HOSTS.")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^healthz/$", r"^readyz/$"]
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.getenv("HSTS_SECONDS", "3600"))
+    STORAGES = {"default":{"BACKEND":"django.core.files.storage.FileSystemStorage"},"staticfiles":{"BACKEND":"whitenoise.storage.CompressedManifestStaticFilesStorage"}}
