@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from core.access import is_manager, visible_properties
 from core.providers import uganda
-from operations.models import MaintenanceRequest
+from operations.models import LandlordPayout, MaintenanceRequest
 from operations.views import change_repair
 from payments.mobile import MobileForm, available, reconcile, start
 from payments.models import CollectionAttempt, Payment
@@ -72,6 +72,9 @@ def badge(request):
         count += (
             Payment.objects.filter(status="PENDING").count()
             + CollectionAttempt.objects.filter(status="REVIEW").count()
+            + LandlordPayout.objects.filter(status="PENDING")
+            .exclude(requested_by=request.user)
+            .count()
         )
     return {"unread": count}
 
@@ -302,6 +305,11 @@ def inbox(request):
             pending=Payment.objects.filter(status="PENDING").count()
             if is_manager(request.user)
             else 0,
+            payout_reviews=LandlordPayout.objects.filter(status="PENDING")
+            .exclude(requested_by=request.user)
+            .select_related("landlord", "property")
+            if is_manager(request.user)
+            else [],
             reviews=CollectionAttempt.objects.filter(status="REVIEW")
             if is_manager(request.user)
             else [],

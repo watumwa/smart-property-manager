@@ -12,7 +12,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from operations.models import Expense
+from operations.accounts import accounts
+from operations.models import Expense, LandlordPayout
 from payments.models import Payment
 from properties.models import Landlord, Property, Unit
 from rent.models import RentCharge
@@ -35,9 +36,21 @@ TITLES = {
     "occupancy": "Occupancy and vacancy",
     "expenses": "Paid expenses",
     "statement": "Landlord statement",
+    "balances": "Landlord balances",
+    "commissions": "Management commissions",
+    "payouts": "Landlord payouts",
 }
-MANAGEMENT = {"expenses", "statement", "portfolio", "movements", "deposits"}
-CURRENT = {"arrears", "occupancy", "deposits"}
+MANAGEMENT = {
+    "balances",
+    "commissions",
+    "payouts",
+    "expenses",
+    "statement",
+    "portfolio",
+    "movements",
+    "deposits",
+}
+CURRENT = {"balances", "arrears", "occupancy", "deposits"}
 
 
 class Filters(forms.Form):
@@ -454,7 +467,7 @@ def build(properties, start, end, manager, summary=None):
         add(
             table(
                 "statement",
-                "Current allocations of period receipts less paid expenses by incurred date. Net excludes credits and deposits. Reconcile before payout.",
+                "Current allocations of period receipts less paid expenses by incurred date. Net excludes credits and deposits and is before commission and payouts. See Landlord balances for available funds.",
                 "Landlord|Property|Rent|Fees|Credit|Expenses|Net|Held now",
                 (
                     [
@@ -477,6 +490,96 @@ def build(properties, start, end, manager, summary=None):
                 7,
             )
         )
+        if summary is None:
+            owners = accounts(properties.select_related("landlord"))
+            active = [b for b in owners.values() if b.terms]
+            add(
+                table(
+                    "balances",
+                    "Configured properties only. Opening plus monthly earnings less payouts and reservations. Check blocked accounts before use.",
+                    "Landlord|Property|Opening|Net due|Paid out|Reserved|Available|Review",
+                    (
+                        [
+                            b.site.landlord.full_name,
+                            b.site.name,
+                            b.opening,
+                            b.balance - b.opening + b.paid,
+                            b.paid,
+                            b.reserved,
+                            b.available,
+                            b.blocked,
+                        ]
+                        for b in active
+                    ),
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                )
+            )
+            add(
+                table(
+                    "commissions",
+                    "Full activity months intersecting the filter. Commission uses verified rent. Direct receipts already held by the owner reduce net due.",
+                    "Month|Landlord|Property|Rent|Penalties|Expenses|Rate %|Commission|Direct|Net due",
+                    (
+                        [
+                            m.date,
+                            b.site.landlord.full_name,
+                            b.site.name,
+                            m.rent,
+                            m.penalties,
+                            m.expenses,
+                            m.rate,
+                            m.commission,
+                            m.direct,
+                            m.net,
+                        ]
+                        for b in active
+                        for m in sorted(b.months.values(), key=lambda m: m.date)
+                        if start.replace(day=1) <= m.date <= end
+                    ),
+                    3,
+                    4,
+                    5,
+                    7,
+                    8,
+                    9,
+                )
+            )
+            payouts = (
+                LandlordPayout.objects.filter(
+                    property__in=properties,
+                    status="PAID",
+                    paid_at__date__range=(start, end),
+                )
+                .select_related(
+                    "landlord", "property", "requested_by", "approved_by", "paid_by"
+                )
+                .order_by("paid_at", "pk")
+            )
+            add(
+                table(
+                    "payouts",
+                    "Externally completed payments by recording date. Verify references against the bank or cash register.",
+                    "Recorded|Landlord|Property|Requested by|Approved by|Recorded by|Reference|Amount",
+                    (
+                        [
+                            day(p.paid_at),
+                            p.landlord.full_name,
+                            p.property.name,
+                            p.requested_by.username,
+                            p.approved_by.username,
+                            p.paid_by.username,
+                            p.reference,
+                            p.amount,
+                        ]
+                        for p in payouts
+                    ),
+                    7,
+                )
+            )
     return result
 
 

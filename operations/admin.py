@@ -2,7 +2,14 @@ from django.contrib import admin
 
 from core.admin import LedgerAdmin
 
-from .models import AuditLog, Expense, MaintenanceRequest, UtilityBill
+from .models import (
+    AuditLog,
+    CommissionTerm,
+    Expense,
+    LandlordPayout,
+    MaintenanceRequest,
+    UtilityBill,
+)
 
 admin.site.register(UtilityBill, LedgerAdmin)
 admin.site.register(MaintenanceRequest, LedgerAdmin)
@@ -22,3 +29,7 @@ class AuditLogAdmin(LedgerAdmin):
         "details",
         "ip_address",
     )
+
+
+admin.site.register(CommissionTerm, LedgerAdmin)
+admin.site.register(LandlordPayout, LedgerAdmin)

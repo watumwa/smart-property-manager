@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.access import is_manager, visible_properties
+from properties.models import Property
 from tenants.notices import notify
 from tenants.workflow import audit
 
@@ -257,6 +258,8 @@ def transition(request, kind, pk):
                 return redirect("register", kind)
             row.reference = ref
             row.paid_at = timezone.now()
+            if kind == "expenses":
+                Property.objects.select_for_update().get(pk=row.property_id)
             if kind == "expenses" and row.utility_id:
                 bill = get_object_or_404(
                     UtilityBill.objects.select_for_update(),

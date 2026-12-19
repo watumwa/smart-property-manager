@@ -4,6 +4,7 @@ from django.urls import include, path
 from core.reports import reports
 from core.views import dashboard
 from operations import views as ops
+from operations.landlords import owners
 from rent.views import centre
 from tenants import portal
 
@@ -11,6 +12,8 @@ urlpatterns = [
     path(f"{mode}/", centre, {"mode": mode}, name=mode)
     for mode in ("collections", "calendar", "arrears")
 ] + [
+    path("landlords/", owners, name="owner-list"),
+    path("landlords/<int:pk>/", owners, name="owner-account"),
     path("operations/<str:kind>/", ops.register, name="register"),
     path("operations/<str:kind>/new/", ops.edit, name="operation-new"),
     path("operations/<str:kind>/<int:pk>/edit/", ops.edit, name="operation-edit"),

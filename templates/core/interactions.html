@@ -96,7 +96,11 @@ document.addEventListener('submit',e=>{
   const action=f.elements.namedItem('action');
   const label=action?.selectedOptions?.[0]?.textContent||trigger?.textContent.trim()||'Confirm';
   document.querySelector('#review-title').textContent=f.dataset.confirm;
-  const values=[f.querySelector('#preview')?.textContent,f.elements.tenancy?.selectedOptions?.[0]?.textContent,f.elements.amount?.value?'UGX '+Number(f.elements.amount.value).toLocaleString('en-UG'):null,f.elements.reason?.value,f.elements.reference?.value];
+  const values=[f.querySelector('#preview')?.textContent,f.elements.tenancy?.selectedOptions?.[0]?.textContent,f.elements.amount?.value?'UGX '+Number(f.elements.amount.value).toLocaleString('en-UG'):null,f.elements.reason?.value,f.elements.reference?.value,f.elements.effective_month?.value,f.elements.percent?.value ? f.elements.percent.value+"% commission" : null,f.elements.opening_balance?.value ? "Opening UGX "+f.elements.opening_balance.value : null];
+  if(f.elements.direct_methods){
+   const methods=Array.from(f.querySelectorAll('input[name=direct_methods]:checked'),el=>el.labels[0].textContent.trim());
+   values.push('Paid directly to landlord · '+(methods.join(', ')||'None'));
+  }
   document.querySelector('#review-details').textContent=[label,...values].filter(Boolean).join(' · ');
   document.querySelector('#review-ok').textContent=label;
   showChanges(f);

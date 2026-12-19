@@ -59,6 +59,17 @@ Back up the database and run `python manage.py migrate` before starting the upda
 - **Utilities** — Managers enter service dates, meter or account, amount, payer and deadline. Use one bill per account, unit, agreement, utility type and month. Tenant bills require an agreement covering the service date. They appear on that agreement’s portal, separately from rent and late fees. Record tenant or manager settlements with a receipt. Submit landlord bills to Expenses once. Paying the linked expense closes the bill.
 - **Maintenance** — Staff and tenants can report faults. Managers edit the assignment, estimate and final cost. Move to In progress, enter the actual cost (zero for free work), then complete. Submit the completed repair as an expense if applicable. Linked expenses use the submission date as the incurred date. Rejected linked expenses can be resubmitted. Cancel incorrect open requests and bills to preserve history.
 
+### Landlord accounts
+
+After backing up and running `python manage.py migrate`, managers can open **Landlord accounts**. The migration creates empty tables. It does not activate commissions or pay anyone.
+
+1. Reconcile receipts, prior payouts, existing fees, advance credit and expenses first. Choose a property and the first unsettled month. Enter the signed opening balance in whole UGX, positive for money owed to the landlord and negative for amounts owed to management. Include adjustments for any previously settled activity in the opening month. Payment dates before this month stay outside the calculation, including later allocations of those older receipts. Reconcile those separately.
+2. Enter the agreed commission percentage, agreement reference and payment methods received directly by the landlord. The two bank methods are preselected for the documented bank workflow. Review every method. One method must have the same recipient throughout the property and month. If receipts are split between accounts, reconcile externally before using payouts. Save only confirmed terms. Changes apply from a future month after the last scheduled rate. Existing non-waived legacy management fees cannot overlap the new system.
+3. Each month uses current allocations on verified receipts by payment date. Commission applies to rent principal only, rounded half up to one shilling per property per month. Net due equals rent plus collected penalties less direct receipts, commission and paid expenses by incurred date. This assumes management funded those expenses. Deposits and unapplied credits are excluded. Corrections can change earlier months and negative balances carry forward.
+4. Request a full or partial payout. One request at a time reserves funds per property. A different manager reviews it from Requests & alerts. Rejection or cancellation requires a reason and releases funds. Only cancel an approved request after checking that payment has not been sent.
+5. Confirm beneficiary and funds independently. Make the transfer outside this application. Record the unique transaction reference once. References ignore case. Paid records are final. A reversal or expense can block recording if the balance has fallen. In that case reconcile the actual transfer before any further action. The application does not initiate transfers, automatically settle commissions, or reconcile bank debits.
+6. In **Financial reports**, Landlord balances shows all configured accounts as of today. Management commissions includes full activity months intersecting the date range. Landlord payouts lists completed entries by recording date. Filter by property or landlord and export to PDF or Excel. Run the approval workflow on PostgreSQL before production use.
+
 ### Optional collections and reminders
 
 Keep provider variables empty during local testing. Configure secrets outside version control for both Django and Celery. Use Redis, a running Celery worker and one Beat scheduler. Restart all three application processes after configuration changes. Run `python manage.py test operations` for simulated provider checks.
@@ -151,16 +162,16 @@ The bank's official export format must still be obtained and mapped to these nor
 3. Review SMS delivery rates, message costs and opt-outs before expanding to other notification types.
 4. Map the official Equity Bank export to the normalized importer and add statement-import batch reports.
 5. Add provider refunds and settlement tracking. Internal reversals do not send money.
-6. Add double-entry accounting journal and controlled landlord remittance workflow.
-7. Add approval thresholds, management fee invoicing/payment tracking and landlord statements.
+6. Add a double-entry accounting journal and bank settlement reconciliation.
+7. Add approval thresholds and standalone management fee invoicing for commissions owed by owners.
 
 This is a development starter, not a production-ready financial platform. Review and harden it before processing real money or personal data.
 
 ## Financial dashboard and exports
 
-Install the dependencies in requirements.txt before starting Django. Open Financial reports at `/reports/`, choose a landlord, property and dates, then apply the filters. PDF and Excel export all matching rows of the selected report. All reports exports a workbook with every report available to the signed-in user. Managers see 13 reports. Assigned staff see eight operational reports. Tenant accounts only have their own portal and statement.
+Install the dependencies in requirements.txt before starting Django. Open Financial reports at `/reports/`, choose a landlord, property and dates, then apply the filters. PDF and Excel export all matching rows of the selected report. All reports exports a workbook with every report available to the signed-in user. Managers see 16 reports. Assigned staff see eight operational reports. Tenant accounts only have their own portal and statement.
 
 - The dashboard covers the current month through today in Kampala time. The rent collection percentage divides rent allocated to posted bills due this month by the principal on those bills. Payments collected earlier can contribute to the percentage.
 - Receipts follow the actual payment date. Verified receipts split into rent, penalties and remaining credit. Pending, reversed and rejected transactions remain in payment history without increasing receipts. Reports use current allocation and verification status, so corrections can change earlier reports.
 - Arrears, occupancy and deposit balances are current snapshots. Overdue days start after the grace deadline. The seven-day dashboard forecast is read-only and excludes forecast amounts from totals.
-- The landlord statement subtracts expenses marked paid by incurred date from rent and fee allocations on period receipts. It excludes deposits and unallocated credit. It does not calculate actual remittances, management commissions or bank settlement. Reconcile these before making a payout.
+- The landlord statement subtracts expenses marked paid by incurred date from rent and fee allocations on period receipts. It excludes deposits and unallocated credit. This period statement shows income before management commissions and owner payouts. Use Landlord balances for the current amount available.

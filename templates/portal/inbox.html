@@ -8,6 +8,7 @@
 {% else %}
 <h1 class="spm-page-title mb-4">Notifications</h1>
 {% if pending %}<a class="spm-card d-block p-3 mb-3" href="/payments/?state=PENDING">{{ pending }} payment{{ pending|pluralize }} awaiting verification →</a>{% endif %}
+{% for row in payout_reviews %}<a class="spm-card d-block p-3 mb-3" href="{% url "owner-account" row.property_id %}">Review payout #{{ row.pk }} · {{ row.landlord }} · {{ row.property }} · UGX {{ row.amount }} →</a>{% endfor %}
 {% for attempt in reviews %}<div class="alert alert-warning">Review mobile payment {{ attempt.reference }} · {{ attempt.tenancy }} · UGX {{ attempt.amount }} with the provider.<form method="post" action="{% url 'mobile-recheck' attempt.pk %}" data-confirm="Check this reference again? A verified match will post automatically.">{% csrf_token %}<button class="btn btn-sm btn-light border">Recheck with provider</button></form></div>{% endfor %}
 <h2 class="h5">Maintenance requests</h2>
 {% for r in repairs %}<section class="spm-card p-4 mb-3"><div class="small text-secondary">#{{ r.pk }} · {{ r.created_at|date:"d M Y" }} · {{ r.get_priority_display }} priority</div>

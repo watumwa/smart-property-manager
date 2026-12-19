@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load rental %}
+{% block title %}Landlord accounts · Smart Property Manager{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+  <div><div class="spm-eyebrow">Management · UGX</div><h1 class="spm-page-title">Landlord accounts</h1>
+  <p class="spm-subtitle">Each property has its own commission agreement and payout balance.</p></div>
+  <a href="/reports/?report=balances" class="btn btn-primary"><i class="bi bi-download me-2"></i>Balance report</a>
+</div>
+<section class="spm-card overflow-hidden">
+<div class="table-responsive" data-records>
+<table class="table spm-table mb-0">
+<thead><tr><th>Landlord</th><th>Property</th><th>Paid out</th><th>Reserved</th><th>Available</th><th>Account</th></tr></thead>
+<tbody>
+{% for b in accounts %}
+<tr>
+<td>{{ b.site.landlord }}</td><td class="fw-semibold">{{ b.site }}</td>
+<td>{{ b.paid|report_value }}</td><td>{{ b.reserved|report_value }}</td>
+<td class="fw-bold {% if b.available < 0 %}text-danger{% endif %}">{% if b.blocked %}Review required{% elif b.terms %}{{ b.available|report_value }}{% else %}Not set up{% endif %}</td>
+<td><a class="btn btn-sm btn-outline-primary" href="{% url 'owner-account' b.site.pk %}">{% if not b.terms %}Set up{% elif b.reserved %}Review payout{% else %}Open account{% endif %}</a></td>
+</tr>
+{% empty %}<tr><td colspan="6" class="text-center p-5">Add a property and assign a landlord to get started.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

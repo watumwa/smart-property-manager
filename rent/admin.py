@@ -37,4 +37,4 @@ class LateFeeAssessmentAdmin(LedgerAdmin):
         return False
 
 
-admin.site.register(ManagementFee)
+admin.site.register(ManagementFee, LedgerAdmin)

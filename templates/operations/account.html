@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load rental %}
+{% block title %}{{ site }} · Landlord account{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 gap-3 flex-wrap">
+  <div><a href="/landlords/" class="small">← Landlord accounts</a>
+  <h1 class="spm-page-title">{{ site }}</h1><p class="spm-subtitle">{{ site.landlord }} · {{ site.address }} · UGX</p></div>
+  <a class="btn btn-light border" href="/reports/?report=statement&amp;property={{ site.pk }}">Income statement</a>
+</div>
+{% if book.blocked %}<p class="alert alert-danger">{{ book.blocked }}</p>{% endif %}
+{% if book.terms %}
+<section class="portal-summary mb-4">
+  <div>Available after reservations<div class="fs-2 fw-bold">{{ book.available|report_value }}</div></div>
+  <div>Opening<div class="fs-5 fw-semibold">{{ book.opening|report_value }}</div></div>
+  <div>Paid out<div class="fs-5 fw-semibold">{{ book.paid|report_value }}</div></div>
+  <div>Reserved<div class="fs-5 fw-semibold">{{ book.reserved|report_value }}</div></div>
+</section>
+<section class="spm-card mb-4">
+  <div class="p-3"><div class="d-flex justify-content-between align-items-center gap-2">
+  <h2 class="h5">Monthly calculation</h2><a href="/reports/?report=commissions&amp;property={{ site.pk }}">Commission report</a></div>
+  <p class="small text-secondary mb-0">Verified allocations by payment month, less paid expenses by incurred date. Only rent earns commission. Direct receipts already held by the landlord reduce net due. Unallocated credit and deposits are excluded. Corrections update the balance.</p></div>
+  <div data-records class="table-responsive"><table class="table spm-table mb-0">
+    <thead><tr><th>Month</th><th>Rent</th><th>Penalties</th><th>Expenses</th><th>Rate</th><th>Commission</th><th>Direct</th><th>Net due</th></tr></thead>
+    <tbody>{% for m in months %}<tr><td>{{ m.date|date:"M Y" }}</td><td>{{ m.rent|report_value }}</td><td>{{ m.penalties|report_value }}</td><td>{{ m.expenses|report_value }}</td><td>{{ m.rate }}%</td><td>{{ m.commission|report_value }}</td><td>{{ m.direct|report_value }}</td><td class="fw-semibold">{{ m.net|report_value }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="spm-card p-4 mb-4">
+{% if pending %}
+  <h2 class="h5">Payout #{{ pending.pk }} · UGX {{ pending.amount|report_value }}</h2>
+  <p>{{ pending.get_status_display }} · Requested by {{ pending.requested_by }} {% if pending.approved_by %}· Approved by {{ pending.approved_by }}{% endif %}</p>
+  {% if book.available < 0 %}<div class="alert alert-danger">Funds no longer cover this request. Reconcile the balance before proceeding.</div>
+  {% elif not book.blocked %}
+    {% if pending.status == "PENDING" %}
+      {% if request.user != pending.requested_by %}
+      <form method="post" data-confirm="Approve UGX {{ pending.amount|report_value }} for {{ site.landlord }}?">{% csrf_token %}
+        <input type="hidden" name="owner" value="{{ site.landlord_id }}"><input type="hidden" name="payout" value="{{ pending.pk }}">
+        <button name="action" value="approve" class="btn btn-primary">Approve payout</button>
+      </form>
+      {% else %}<p class="small text-secondary">A different manager must approve this request.</p>{% endif %}
+    {% else %}
+      <p>Pay {{ site.landlord }} externally after confirming the beneficiary. Record the completed payment here.</p>
+      <form method="post" class="d-flex gap-2 flex-wrap" data-confirm="Record UGX {{ pending.amount|report_value }} as paid to {{ site.landlord }}? This entry is final.">{% csrf_token %}
+        <input type="hidden" name="owner" value="{{ site.landlord_id }}"><input type="hidden" name="payout" value="{{ pending.pk }}">
+        <input class="w-auto" name="reference" aria-label="Transaction reference" required maxlength="100" placeholder="Transaction reference">
+        <button name="action" value="pay" class="btn btn-primary">Record payment</button>
+      </form>
+    {% endif %}
+  {% endif %}
+  {% if request.user == pending.requested_by or pending.status == "PENDING" %}
+    <form method="post" class="d-flex flex-wrap gap-2 mt-3" data-confirm="Release this reservation? Confirm no money was sent.">{% csrf_token %}
+      <input type="hidden" name="owner" value="{{ site.landlord_id }}"><input type="hidden" name="payout" value="{{ pending.pk }}">
+      <input class="w-auto" name="reason" placeholder="Reason" aria-label="Reason" required maxlength="200">
+      {% if request.user == pending.requested_by %}<button name="action" value="cancel" class="btn btn-outline-danger">Cancel request</button>
+      {% else %}<button name="action" value="reject" class="btn btn-outline-danger">Reject request</button>{% endif %}
+    </form>
+  {% endif %}
+{% elif not book.blocked and book.available >= 1 %}
+  <h2 class="h5">Request a payout</h2>
+  <p class="small text-secondary">Reserve a full or partial amount for independent approval. No money is sent from this page.</p>
+  <form method="post" data-confirm="Reserve this amount for {{ site.landlord }}?" class="d-flex gap-3 align-items-end flex-wrap">{% csrf_token %}
+    <input type="hidden" name="owner" value="{{ site.landlord_id }}">{{ payout.submission }}{{ payout.submission.errors }}
+    <div>{% include 'core/field.html' with f=payout.amount %}</div>
+    <button name="action" value="request" class="btn btn-primary">Request payout</button>
+  </form>
+{% else %}No funds available for payout. Negative balances carry forward.{% endif %}
+</section>
+{% endif %}
+<details class="spm-card p-4 mb-4" {% if not book.terms or terms.errors %}open{% endif %}>
+  <summary class="fw-semibold">{% if book.terms %}Commission agreements{% else %}Set up this account{% endif %}</summary>
+  {% for t in book.terms %}<div class="border-bottom py-2">{{ t.effective_month|date:"M Y" }} · {{ t.percent }}% · Direct receipts · {{ t.channels }} · {{ t.agreement }} · {{ t.created_by }}</div>{% endfor %}
+  <p class="small text-secondary mt-3">{% if book.terms %}A new rate must start after this month and all scheduled changes.{% else %}Choose the first unsettled month. Include any earlier unpaid amount in the opening balance. Monthly commission is rounded to the nearest shilling. Saved terms cannot be edited.{% endif %}</p>
+  <form method="post" class="row g-3" data-dirty data-confirm="Save the agreed terms for {{ site }}? The effective month and rate will be locked.">{% csrf_token %}
+    <input type="hidden" name="owner" value="{{ site.landlord_id }}">
+    <input type="hidden" name="prior" value="{{ prior }}">
+    {% for f in terms %}<div class="{% if f.name == 'confirmed' or f.name == 'direct_methods' %}col-12{% else %}col-md-6{% endif %}">{% include 'core/field.html' %}</div>{% endfor %}
+    <div><button name="action" value="terms" class="btn btn-primary">{% if book.terms %}Schedule rate{% else %}Set up account{% endif %}</button></div>
+  </form>
+</details>
+{% if book.terms %}
+<section class="spm-card p-4">
+<div class="d-flex justify-content-between gap-2"><h2 class="h5">Payout history</h2><a href="/reports/?report=payouts&amp;property={{ site.pk }}">Payout report</a></div>
+{% for row in page %}<details class="border-top py-3">
+<summary>#{{ row.pk }} · {{ row.created_at|date:"d M Y" }} · UGX {{ row.amount|report_value }} · {{ row.get_status_display }} {% if row.reference %}· {{ row.reference }}{% endif %}</summary>
+<p class="small mt-2">Requested by {{ row.requested_by }}{% if row.approved_by %} · Approved by {{ row.approved_by }} on {{ row.approved_at|date:"d M Y" }}{% endif %}{% if row.paid_by %} · Recorded by {{ row.paid_by }} on {{ row.paid_at|date:"d M Y" }}{% endif %} {{ row.reason }}</p>
+<div class="small">At request · Rent {{ row.snapshot.rent }} · Penalties {{ row.snapshot.penalties }} · Expenses {{ row.snapshot.expenses }} · Commission {{ row.snapshot.commission }} · Direct {{ row.snapshot.direct }} · Balance {{ row.snapshot.balance }}</div>
+</details>{% empty %}<p class="text-secondary small mb-0">No payout requests yet.</p>{% endfor %}
+{% if page.has_other_pages %}{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %} · {{ page.number }} / {{ page.paginator.num_pages }} · {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}{% endif %}
+</section>
+{% endif %}
+{% endblock %}

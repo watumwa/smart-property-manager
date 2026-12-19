@@ -103,6 +103,7 @@
       <a class="spm-nav-link {% if '/payments/' in request.path %}active{% endif %}" href="/payments/"><i class="bi bi-wallet2"></i> Payments</a>
       <div class="spm-nav-label">Management</div>
       <a class="spm-nav-link {% if "/operations/" in request.path %}active{% endif %}" href="/operations/expenses/"><i class="bi bi-tools"></i> Property operations</a>
+      {% if request.user.is_superuser or request.user.staff_profile.is_active and request.user.staff_profile.role == "MANAGER" %}<a class="spm-nav-link {% if "/landlords/" in request.path %}active{% endif %}" href="/landlords/"><i class="bi bi-bank"></i> Landlord accounts</a>{% endif %}
       <a class="spm-nav-link {% if '/reports/' in request.path %}active{% endif %}" href="/reports/"><i class="bi bi-bar-chart-line"></i> Financial reports</a>
     </nav>
 

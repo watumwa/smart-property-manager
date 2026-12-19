@@ -8,7 +8,7 @@
 <div class="row g-2 align-items-end">
 {% for f in form %}<div class="{% if f.name == 'report' %}col-lg-3{% else %}col-lg-2{% endif %} col-sm-6">{% include "core/field.html" %}</div>{% endfor %}
 <div class="col-lg-1"><button class="btn btn-primary w-100 px-1">Apply</button></div></div>
-<div class="small text-secondary mt-2">Dates filter transactions and rental periods. Arrears, occupancy and deposit balances always reflect current records. <a href="/reports/">Reset</a></div>
+<div class="small text-secondary mt-2">Dates filter transactions and rental periods. Arrears, occupancy, landlord balances and deposit balances always reflect current records. <a href="/reports/">Reset</a></div>
 </form>
 {% if report %}
 <section class="spm-card overflow-hidden">

@@ -64,7 +64,11 @@ def editor(request, kind, pk=None):
         form.fields[
             "monthly_rent"
         ].help_text = "Default for new agreements. Existing rent stays unchanged."
-    if kind == "property" and item and item.units.exists():
+    if (
+        kind == "property"
+        and item
+        and (item.units.exists() or item.commission_terms.exists())
+    ):
         form.fields["landlord"].disabled = True
     if form.is_valid():
         if (
