@@ -1,10 +1,11 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from core.admin import LedgerAdmin
 
 from .models import ReminderSMS, Tenancy, Tenant
 
-admin.site.register(Tenant)
+admin.site.register(Tenant, ModelAdmin)
 
 
 @admin.register(Tenancy)

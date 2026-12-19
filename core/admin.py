@@ -1,7 +1,8 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 
-class LedgerAdmin(admin.ModelAdmin):
+class LedgerAdmin(ModelAdmin):
     """Financial changes must go through the audited workflows."""
 
     def has_add_permission(self, request):

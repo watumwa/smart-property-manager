@@ -12,6 +12,8 @@ ALLOWED_HOSTS = [
     x for x in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if x
 ]
 INSTALLED_APPS = [
+    "unfold",
+    "unfold.contrib.filters",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -28,6 +30,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -88,7 +91,7 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = os.getenv("TIME_ZONE", "Africa/Kampala")
 USE_I18N = True
 USE_TZ = True
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
@@ -129,4 +132,25 @@ SMS_ENABLED = os.getenv("SMS_ENABLED", "0") == "1"
 CELERY_BEAT_SCHEDULE["rent-sms"] = {
     "task": "tenants.tasks.deliver_reminders",
     "schedule": crontab(minute="*/15", hour="8-18"),
+}
+
+UNFOLD = {
+    "SITE_TITLE": "Smart Property Manager",
+    "SITE_HEADER": "Property administration",
+    "SITE_SUBHEADER": "Smart Property Manager",
+    "SITE_URL": "/",
+    "SITE_SYMBOL": "apartment",
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "COLORS": {
+        "primary": {
+            "50": "oklch(97% 0.012 170)", "100": "oklch(94% 0.025 170)",
+            "200": "oklch(88% 0.04 170)", "300": "oklch(79% 0.055 170)",
+            "400": "oklch(69% 0.065 170)", "500": "oklch(58% 0.07 170)",
+            "600": "oklch(49% 0.065 170)", "700": "oklch(41% 0.055 170)",
+            "800": "oklch(34% 0.045 170)", "900": "oklch(27% 0.035 170)",
+            "950": "oklch(20% 0.025 170)",
+        },
+    },
+    "SIDEBAR": {"show_search": True, "show_all_applications": True},
 }
