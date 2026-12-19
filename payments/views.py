@@ -101,16 +101,18 @@ def payment_list(request, cash_form=None):
 @require_POST
 def record_cash(request):
     allowed_properties = visible_properties(request.user)
+    collector = getattr(request, "collector", False)
+    destination = "collector-workspace" if collector else "payment-list"
     form = CashPaymentForm(request.POST, properties=allowed_properties)
     if not form.is_valid():
-        if request.POST.get("submission") and "tenancy" not in form.errors:
+        if not collector and request.POST.get("submission") and "tenancy" not in form.errors:
             messages.error(request, "Check the highlighted cash receipt fields.")
             return payment_list(request, cash_form=form)
         messages.error(
             request,
             " ".join(error for errors in form.errors.values() for error in errors),
         )
-        return redirect("payment-list")
+        return redirect(destination)
 
     try:
         key = UUID(request.POST.get("submission", ""))
@@ -136,7 +138,7 @@ def record_cash(request):
             request,
             f"Cash receipt {payment.receipt_number} recorded and awaiting verification.",
         )
-    return redirect("payment-list")
+    return redirect(destination)
 
 
 @login_required
@@ -253,4 +255,7 @@ def payment_receipt(request, pk):
             else {"tenancy__unit__property__in": visible_properties(request.user)}
         ),
     )
+    if getattr(request, "collector", False) and (payment.recorded_by_id != request.user.pk or payment.method != "CASH"):
+        from django.http import Http404
+        raise Http404
     return render(request, "rent/payment_receipt.html", {"payment": payment})

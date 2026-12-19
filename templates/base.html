@@ -90,6 +90,8 @@
     </a>
     {% if request.portal %}
     <a class="spm-nav-link" href="/portal/"><i class="bi bi-house"></i>My rental</a><a class="spm-nav-link" href="/inbox/"><i class="bi bi-bell"></i>Notifications</a><a class="spm-nav-link" href="/portal/password/"><i class="bi bi-key"></i>Change password</a>
+    {% elif request.collector %}
+    <div class="spm-nav-label">Cash collection</div><a class="spm-nav-link" href="{% url 'collector-workspace' %}"><i class="bi bi-cash-stack"></i>My collections</a><a class="spm-nav-link" href="{% url 'cash-custody' %}"><i class="bi bi-wallet2"></i>Cash handovers</a><a class="spm-nav-link" href="{% url 'password_change' %}"><i class="bi bi-key"></i>Change password</a>
     {% else %}
     <div class="spm-nav-label">Portfolio</div>
     <nav>
@@ -130,12 +132,12 @@
       <div class="d-none d-lg-block text-secondary small"><i class="bi bi-calendar3 me-2"></i>{% now "l, d F Y" %}</div>
       <button class="btn btn-light border d-lg-none me-auto ms-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#navigation" aria-controls="navigation" aria-label="Open navigation"><i class="bi bi-list fs-5"></i></button>
       <div class="d-flex align-items-center gap-3">
-        <button type="button" id="spm-search-open" class="btn btn-light border" aria-label="Find a page" aria-keyshortcuts="Control+k Meta+k"><i class="bi bi-search"></i><span class="d-none d-xl-inline ms-2">Find a page</span><kbd class="d-none d-xl-inline ms-2">Ctrl K</kbd></button>
+        {% if not request.collector %}<button type="button" id="spm-search-open" class="btn btn-light border" aria-label="Find a page" aria-keyshortcuts="Control+k Meta+k"><i class="bi bi-search"></i><span class="d-none d-xl-inline ms-2">Find a page</span><kbd class="d-none d-xl-inline ms-2">Ctrl K</kbd></button>{% endif %}
         <div class="text-end d-none d-sm-block">
           <div class="fw-semibold small">{{ request.user.get_full_name|default:request.user.username }}</div>
-          <div class="text-secondary" style="font-size:.72rem">{% if request.portal %}Tenant{% elif request.user.is_superuser %}Administrator{% elif request.user.staff_profile.role == "MANAGER" %}Manager{% elif request.user.is_staff %}Staff{% else %}User account{% endif %}</div>
+          <div class="text-secondary" style="font-size:.72rem">{% if request.portal %}Tenant{% elif request.collector %}Cash Collector{% elif request.user.is_superuser %}Administrator{% elif request.user.staff_profile.role == "MANAGER" %}Manager{% elif request.user.is_staff %}Staff{% else %}User account{% endif %}</div>
         </div>
-        <a href="/inbox/" class="btn btn-light border position-relative" aria-label="Notifications, {{ unread }} new"><i class="bi bi-bell"></i>{% if unread %}<span class="badge rounded-pill text-bg-danger position-absolute top-0 start-100 translate-middle">{{ unread }}</span>{% endif %}</a>
+        {% if not request.collector %}<a href="/inbox/" class="btn btn-light border position-relative" aria-label="Notifications, {{ unread }} new"><i class="bi bi-bell"></i>{% if unread %}<span class="badge rounded-pill text-bg-danger position-absolute top-0 start-100 translate-middle">{{ unread }}</span>{% endif %}</a>{% endif %}
         <span class="spm-user-dot">{{ request.user.username|slice:":1"|upper }}</span>
         <form method="post" action="/accounts/logout/" class="m-0">
           {% csrf_token %}
@@ -155,13 +157,13 @@
       {% endif %}
       {% block content %}{% endblock %}
     </main>
-    {% include "core/mobile_nav.html" %}
+    {% if request.collector %}<nav class="d-lg-none d-flex justify-content-around border-top bg-white sticky-bottom py-3"><a href="{% url 'collector-workspace' %}">My collections</a><a href="{% url 'cash-custody' %}">Handovers</a></nav>{% else %}{% include "core/mobile_nav.html" %}{% endif %}
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 {% block panel %}{% endblock %}
 {% include 'core/interactions.html' %}
-{% include 'core/navigation_search.html' %}
+{% if not request.collector %}{% include 'core/navigation_search.html' %}{% endif %}
 {% include 'core/pwa_script.html' %}
 {% block extra_js %}{% endblock %}
 </body>
