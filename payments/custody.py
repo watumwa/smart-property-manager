@@ -138,3 +138,57 @@ def resolve(request, pk):
         CashDiscrepancyResolution.objects.create(handover=h, outcome=outcome, note=form.cleaned_data["note"], resolved_by=request.user)
     messages.success(request, "Discrepancy resolution recorded. Original cash count and tenant payments remain unchanged.")
     return redirect("cash-custody")
+
+
+class DepositForm(forms.Form):
+    reference = forms.CharField(max_length=120)
+
+@login_required
+@require_POST
+def deposit(request, pk):
+    from .models import CashBankDeposit
+    guard(request)
+    if not is_manager(request.user):
+        raise PermissionDenied
+    form = DepositForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Enter the bank deposit reference.")
+        return redirect("cash-custody")
+    try:
+        with transaction.atomic():
+            h = get_object_or_404(CashHandover.objects.select_for_update(), pk=pk, received_at__isnull=False)
+            if h.counted is None or h.counted <= 0 or CashBankDeposit.objects.filter(handover=h).exists():
+                raise ValueError("No undeposited positive cash count is available.")
+            CashBankDeposit.objects.create(handover=h, reference=form.cleaned_data["reference"], amount=h.counted, submitted_by=request.user)
+    except (ValueError, IntegrityError):
+        messages.error(request, "Deposit unavailable or reference already used.")
+    else:
+        messages.success(request, "Deposit recorded; awaiting independent bank reconciliation.")
+    return redirect("cash-custody")
+
+@login_required
+@require_POST
+def reconcile_deposit(request, pk):
+    from .models import CashBankDeposit, BankTransaction
+    guard(request)
+    if not is_manager(request.user):
+        raise PermissionDenied
+    with transaction.atomic():
+        d = get_object_or_404(CashBankDeposit.objects.select_for_update(), pk=pk)
+        if d.submitted_by_id == request.user.pk:
+            raise PermissionDenied
+        if d.verified_at:
+            messages.error(request, "Deposit already reconciled.")
+            return redirect("cash-custody")
+        bank = BankTransaction.objects.select_for_update().filter(bank_reference=d.reference, amount=d.amount, matched_payment__isnull=True, reconciliation_status="UNMATCHED").first()
+        if not bank:
+            messages.error(request, "Import an unmatched bank transaction with the exact reference and amount first.")
+            return redirect("cash-custody")
+        d.bank_transaction = bank
+        d.verified_by = request.user
+        d.verified_at = timezone.now()
+        d.save(update_fields=["bank_transaction","verified_by","verified_at","updated_at"])
+        bank.reconciliation_status = "RECONCILED"
+        bank.save(update_fields=["reconciliation_status","updated_at"])
+    messages.success(request, "Bank deposit reconciled without creating another tenant payment.")
+    return redirect("cash-custody")

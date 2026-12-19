@@ -418,3 +418,23 @@ class PaymentWorkflowTests(TestCase):
         self.assertEqual(visible.status_code, 200)
         self.assertContains(visible, self.tenancy_one.payment_reference)
         self.assertEqual(hidden.status_code, 404)
+
+
+    def test_cash_handover_cannot_be_self_confirmed(self):
+        from payments.models import CashHandover
+        h = CashHandover.objects.create(collector=self.manager, expected=100, declared=100)
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse("cash-handover-receive", args=[h.pk]), {"amount":"100"})
+        self.assertEqual(response.status_code, 403)
+        h.refresh_from_db()
+        self.assertIsNone(h.received_at)
+
+    def test_cash_deposit_cannot_be_self_reconciled(self):
+        from payments.models import CashHandover, CashBankDeposit
+        h = CashHandover.objects.create(collector=self.manager, expected=100, declared=100, counted=100, received_at=timezone.now())
+        d = CashBankDeposit.objects.create(handover=h, reference="DEPOSIT-1", amount=100, submitted_by=self.manager)
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse("cash-deposit-reconcile", args=[d.pk]))
+        self.assertEqual(response.status_code, 403)
+        d.refresh_from_db()
+        self.assertIsNone(d.verified_at)

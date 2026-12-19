@@ -237,3 +237,13 @@ class CashDiscrepancyResolution(TimeStampedModel):
     outcome = models.CharField(max_length=20, choices=[("RECOVERED","Recovered"),("WRITE_OFF","Authorized write-off"),("EXCESS","Excess accounted for")])
     note = models.CharField(max_length=255)
     resolved_by = models.ForeignKey("auth.User", on_delete=models.PROTECT)
+
+
+class CashBankDeposit(TimeStampedModel):
+    handover = models.OneToOneField(CashHandover, on_delete=models.PROTECT, related_name="deposit")
+    reference = models.CharField(max_length=120, unique=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    submitted_by = models.ForeignKey("auth.User", on_delete=models.PROTECT, related_name="submitted_cash_deposits")
+    bank_transaction = models.OneToOneField(BankTransaction, on_delete=models.PROTECT, null=True, blank=True)
+    verified_by = models.ForeignKey("auth.User", on_delete=models.PROTECT, null=True, blank=True, related_name="verified_cash_deposits")
+    verified_at = models.DateTimeField(null=True, blank=True)
