@@ -32,7 +32,22 @@ def centre(request):
     if not manager:
         history = history.filter(collector=request.user)
     from django.core.paginator import Paginator
-    return render(request, "rent/custody.html", {"receipts": receipts, "expected": sum((p.amount for p in receipts), Decimal("0")), "history": Paginator(history, 25).get_page(request.GET.get("page")), "manager": manager})
+    from django.db.models import Sum, Count, Q
+    from django.utils.dateparse import parse_date
+    try:
+        report_date = parse_date(request.GET.get("date", "")) or timezone.localdate()
+    except ValueError:
+        report_date = timezone.localdate()
+    daily = Payment.objects.filter(method="CASH", created_at__date=report_date, tenancy__unit__property__in=visible_properties(request.user))
+    if not manager:
+        daily = daily.filter(recorded_by=request.user)
+    performance = daily.values("recorded_by__username").annotate(
+        receipts=Count("pk", filter=Q(status__in=["PENDING","VERIFIED"])),
+        collected=Sum("amount", filter=Q(status__in=["PENDING","VERIFIED"])),
+        verified=Sum("amount", filter=Q(status="VERIFIED")),
+        pending=Sum("amount", filter=Q(status="PENDING")),
+    ).order_by("recorded_by__username")
+    return render(request, "rent/custody.html", {"receipts": receipts, "expected": sum((p.amount for p in receipts), Decimal("0")), "history": Paginator(history, 25).get_page(request.GET.get("page")), "manager": manager, "performance": performance, "report_date": report_date})
 
 @login_required
 @require_POST
