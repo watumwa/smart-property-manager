@@ -1,0 +1,71 @@
+{% extends "collector/base.html" %}
+{% block content %}
+<div class="line"><h1>Cash collection</h1><small>{% now "D, d M Y" %}</small></div>
+<section class="hero">
+  <div class="line"><small>Recorded today</small><a href="#receipts">{{ today_count }} receipt{{ today_count|pluralize }} ›</a></div>
+  <strong class="total">UGX {{ today_total|floatformat:"-2g" }}</strong>
+  <div class="line"><div><small>Awaiting handover</small><strong>UGX {{ unsubmitted|floatformat:"-2g" }}</strong></div><a href="{{ handovers }}">Hand over ›</a></div>
+</section>
+<section class="panel">
+  <div class="line"><h2>Record cash</h2><a class="tag ok" href="#offline-queue" id="network">Device queue</a></div>
+  <form id="collector-cash-form" method="post" action="{% url 'record-cash-payment' %}">
+    {% csrf_token %}<input type="hidden" name="submission" value="{{ submission }}">
+    <label for="tenant-search">Find tenant or unit</label>
+    <input id="tenant-search" type="search" placeholder="Name, property or unit" autocomplete="off">
+    <label for="{{ cash_form.tenancy.id_for_label }}">Tenancy</label>{{ cash_form.tenancy }}
+    <div class="pair">
+      <div><label for="{{ cash_form.amount.id_for_label }}">Amount received (UGX)</label>{{ cash_form.amount }}</div>
+      <div><label for="{{ cash_form.payment_date.id_for_label }}">Received at</label>{{ cash_form.payment_date }}</div>
+    </div>
+    <details class="optional"><summary>Payer and notes (optional)</summary>
+      <label for="{{ cash_form.payer_name.id_for_label }}">Payer name</label>{{ cash_form.payer_name }}
+      <label for="{{ cash_form.source_note.id_for_label }}">Notes</label>{{ cash_form.source_note }}
+    </details>
+    <button class="primary" id="save-cash">Record cash receipt</button>
+    <p class="hint" style="margin-top:10px">Receipts need independent verification.</p>
+  </form>
+</section>
+{% include 'collector/queue.html' %}
+<section class="panel" id="receipts">
+  <h2>My recent receipts</h2>
+  {% for p in recent %}
+  <div class="line entry">
+    <span><strong>{{ p.tenancy.tenant.full_name }}</strong><small>Unit {{ p.tenancy.unit.unit_number }} · {{ p.created_at|date:"d M, H:i" }}</small><small>{{ p.display_reference }}</small></span>
+    <span><strong>UGX {{ p.amount|floatformat:"-2g" }}</strong><br>
+    {% if p.status == "VERIFIED" %}<a class="tag ok" href="{% url 'payment-receipt' p.pk %}">View receipt ›</a>{% else %}<span class="tag">{{ p.get_status_display }}</span>{% endif %}</span>
+  </div>
+  {% empty %}<p class="hint">Your recorded payments will appear here.</p>{% endfor %}
+</section>
+<script>
+(() => {
+  const form = document.getElementById('collector-cash-form');
+  const search = document.getElementById('tenant-search'),
+    select = form.elements.tenancy;
+  const choices = Array.from(select.options).filter((o) => o.value);
+  form.elements.amount.inputMode = 'decimal';
+  form.elements.amount.placeholder = '0.00';
+  function filter() {
+    const q = search.value.trim().toLowerCase();
+    const matches = choices.filter((o) => o.textContent.toLowerCase().includes(q));
+    const prompt = matches.length ? 'Select tenancy' : 'No matching tenants';
+    select.replaceChildren(new Option(prompt, ''), ...matches);
+    select.value = '';
+  }
+  search.addEventListener('input', filter);
+  if (!select.value) filter();
+  const network = document.getElementById('network');
+  function connection() {
+    network.textContent = navigator.onLine ? 'Online' : 'Offline';
+    network.classList.toggle('ok', navigator.onLine);
+    document.getElementById('save-cash').textContent = navigator.onLine
+      ? 'Record cash receipt'
+      : 'Save on device';
+    document.getElementById('connection-status').textContent =
+      'Offline · Keep this page open to collect cash.';
+  }
+  addEventListener('online', connection);
+  addEventListener('offline', connection);
+  addEventListener('DOMContentLoaded', connection);
+})();
+</script>
+{% endblock %}

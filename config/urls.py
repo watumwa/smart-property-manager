@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.views import PasswordChangeDoneView, PasswordChangeView
 from django.urls import include, path
 
+from accounts.collector_login import WorkspaceLoginView, collector_session
 from core.reports import reports
 from core.views import dashboard
 from core import pwa, health
@@ -52,6 +53,8 @@ urlpatterns = [
         PasswordChangeDoneView.as_view(template_name="accounts/password.html"),
         name="password_change_done",
     ),
+    path("accounts/collector-session/", collector_session, name="collector-session"),
+    path("accounts/login/", WorkspaceLoginView.as_view(), name="login"),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", dashboard, name="dashboard"),
     path("reports/", reports, name="reports"),

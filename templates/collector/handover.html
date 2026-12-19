@@ -1,0 +1,94 @@
+{% extends "collector/base.html" %}
+{% block title %}Cash handovers{% endblock %}
+{% block content %}
+<h1>Cash handovers</h1>
+<section class="hero">
+  <small>Available for handover</small>
+  <strong class="total">UGX {{ expected|floatformat:"-2g" }}</strong>
+  <div class="line"><small>{{ receipts|length }} eligible receipt{{ receipts|length|pluralize }}</small><a href="#history">View history ›</a></div>
+</section>
+<section class="panel">
+  <h2>Submit cash</h2>
+  <p class="hint">Select the receipts you are handing over. Payment verification is separate.</p>
+  <form id="handover" method="post" action="{% url 'cash-handover-submit' %}">
+    {% csrf_token %}
+    {% for p in receipts %}
+    <label class="line entry">
+      <input type="checkbox" name="receipt" value="{{ p.pk }}" data-value="{{ p.amount|stringformat:'f' }}" checked>
+      <span>{{ p.tenancy.tenant.full_name }}<small>{{ p.display_reference }} · {{ p.get_status_display }}</small></span>
+      <strong>UGX {{ p.amount|floatformat:"-2g" }}</strong>
+    </label>
+    {% empty %}<p class="entry">No cash awaiting handover. <a href="{{ workspace }}">Record cash</a></p>{% endfor %}
+    {% if receipts %}
+    <div class="line entry"><strong>Selected total</strong><output id="selected">UGX {{ expected|floatformat:"-2g" }}</output></div>
+    <label for="declared">Cash counted (UGX)</label>
+    <input id="declared" name="amount" type="number" min="0" step=".01" required inputmode="decimal" placeholder="Enter the actual amount">
+    <label for="note">Explanation if different</label>
+    <input id="note" name="note" maxlength="255">
+    <button class="primary">Submit handover</button>
+    {% endif %}
+  </form>
+</section>
+<section class="panel" id="daily">
+  <h2>My daily collections</h2>
+  <form method="get" action="#daily">
+    <label for="report-date">Collection date</label>
+    <div class="line"><input style="flex:1" id="report-date" type="date" name="date" value="{{ report_date|date:'Y-m-d' }}" required><button>View report</button></div>
+  </form>
+  {% for row in performance %}
+  <div class="line entry"><span>{{ row.receipts }} recorded</span><strong>UGX {{ row.collected|default_if_none:0|floatformat:"-2g" }}</strong></div>
+  <div class="line entry"><span class="tag ok">Verified</span><strong>UGX {{ row.verified|default_if_none:0|floatformat:"-2g" }}</strong></div>
+  <div class="line entry"><span class="tag">Pending</span><strong>UGX {{ row.pending|default_if_none:0|floatformat:"-2g" }}</strong></div>
+  {% empty %}<p class="entry">No collections recorded on this date.</p>{% endfor %}
+</section>
+<section class="panel" id="history">
+  <h2>Handover history</h2>
+  {% for h in history %}
+  <article class="entry">
+    <div class="line"><strong>#{{ h.pk }} · {{ h.created_at|date:"d M Y, H:i" }}</strong>
+    {% if h.received_at %}<span class="tag ok">Received</span>{% else %}<span class="tag">Awaiting count</span>{% endif %}</div>
+    <div class="line"><small>Expected</small>UGX {{ h.expected|floatformat:"-2g" }}</div>
+    <div class="line"><small>Declared</small>UGX {{ h.declared|floatformat:"-2g" }}</div>
+    <p>{{ h.note }}</p>
+    {% if h.received_at %}
+    <div class="line"><small>Counted by {{ h.received_by }}</small>UGX {{ h.counted|floatformat:"-2g" }}</div>
+    <small>{{ h.received_at|date:"d M Y, H:i" }} · Difference UGX {{ h.discrepancy|floatformat:"-2g" }}</small>
+    <p>{{ h.reconciliation_note }}</p>
+    {% if h.discrepancy %}
+      {% if h.resolution %}<p>{{ h.resolution.get_outcome_display }} · {{ h.resolution.resolved_by }} · {{ h.resolution.note }}</p>
+      {% else %}<p class="notice warning">Unresolved discrepancy</p>{% endif %}
+    {% endif %}
+    {% endif %}
+  </article>
+  {% empty %}<p class="hint">No handovers yet.</p>{% endfor %}
+  {% if history.has_other_pages %}
+  <nav class="actions">
+    {% if history.has_previous %}<a href="?date={{ report_date|date:'Y-m-d' }}&amp;page={{ history.previous_page_number }}#history">Previous</a>{% endif %}
+    Page {{ history.number }} of {{ history.paginator.num_pages }}
+    {% if history.has_next %}<a href="?date={{ report_date|date:'Y-m-d' }}&amp;page={{ history.next_page_number }}#history">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% if receipts %}
+<script>
+(() => {
+  const form = document.getElementById('handover');
+  function updateTotal() {
+    const items = form.querySelectorAll('input[name=receipt]:checked');
+    const cents = Array.from(items).reduce(
+      (sum, item) => sum + Math.round(Number(item.dataset.value) * 100),
+      0,
+    );
+    document.getElementById('selected').textContent =
+      'UGX ' + (cents / 100).toLocaleString('en-UG');
+    form.querySelector('button').disabled = !items.length;
+    form.elements.note.required =
+      form.elements.amount.value !== '' &&
+      Math.round(form.elements.amount.valueAsNumber * 100) !== cents;
+  }
+  form.addEventListener('input', updateTotal);
+  updateTotal();
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,5 +1,12 @@
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
+from django.contrib.auth import logout
+from django.http import JsonResponse
+from django.urls import reverse
+from django.utils.cache import add_never_cache_headers
+
+from .collector_login import COLLECTOR_TIMEOUT, is_collector
+
 
 class CollectorBoundary:
     """Restrict collector accounts at the resolved-view boundary."""
@@ -9,21 +16,34 @@ class CollectorBoundary:
         self.get_response = get_response
 
     def __call__(self, request):
-        return self.get_response(request)
+        response = self.get_response(request)
+        if getattr(request, "collector", False):
+            add_never_cache_headers(response)
+        return response
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         user = request.user
-        profile = getattr(user, "staff_profile", None)
-        if not user.is_authenticated or user.is_superuser or getattr(profile,"role",None) != "COLLECTOR":
+        name = request.resolver_match.url_name
+        if not user.is_authenticated:
+            if name == "cash-sync":
+                return JsonResponse({"error": "Sign in again to sync."}, status=401)
+            if request.method == "POST" and name in {"cash-handover-submit", "record-cash-payment", "password_change"}:
+                return redirect(reverse("login") + "?expired=1")
+            return None
+        if not is_collector(user):
             return None
         request.collector = True
-        name = request.resolver_match.url_name
         if name == "logout":
             return None
-        if not profile.is_active or not user.is_active:
+        if not user.staff_profile.is_active or not user.is_active:
+            logout(request)
             raise PermissionDenied
-        if name in self.allowed:
+        if name == "collector-session":
             return None
-        if request.method in ("GET","HEAD"):
+        if name in self.allowed:
+            if not name.startswith("pwa-"):
+                request.session.set_expiry(COLLECTOR_TIMEOUT)
+            return None
+        if request.method in ("GET", "HEAD"):
             return redirect("collector-workspace")
         raise PermissionDenied

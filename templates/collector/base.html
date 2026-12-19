@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Cash collection{% endblock %} · Smart Property Manager</title>
+{% include 'core/pwa_head.html' %}
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{--navy:#102d50;--muted:#54677e;--line:#dfe6ee;--green:#09664c;scroll-padding:20px 0 100px}
+body{margin:0;color:#122941;background:#f3f6fa;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+main,.bar,.tabs{max-width:760px;margin:auto;padding:0 clamp(14px,4vw,28px)}
+main{padding-block:20px calc(104px + env(safe-area-inset-bottom))}
+header,footer{background:white;border-bottom:1px solid var(--line)}
+.bar,.line,.tabs,.pair,.actions{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bar{min-height:72px;padding-block:10px}
+.avatar{display:grid;place-items:center;background:#e2ecfb;color:var(--navy);width:42px;height:42px;flex:none;border-radius:50%;font-weight:700;font-size:18px}
+.bar div{flex:1}
+small,.hint,.small{display:block;font-size:13px;color:var(--muted)}
+a,button{color:#154d87;text-decoration:none;font:inherit;font-weight:600;cursor:pointer}
+button{border:none;background:none;padding:10px}
+a:hover,button:hover{text-decoration:underline}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bar button{display:flex;gap:7px;align-items:center;font-size:14px;padding-inline:3px}
+h1,h2,p{margin:0}
+h1{font-size:24px;letter-spacing:-.7px}
+h2{font-size:18px;letter-spacing:-.35px}
+.panel,.hero,#receipt-document{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,4vw,24px);margin-top:16px;box-shadow:0 3px 8px #132e4d05}
+.hero{background:linear-gradient(115deg,#102944,#194d79);color:white;border:0;font-variant-numeric:tabular-nums}
+.hero small,.hero a{color:#daecff}
+.hero .total{display:block;font-size:clamp(23px,6vw,34px);letter-spacing:-.8px;margin:3px 0 14px}
+.hero .line:last-child{border-top:1px solid #ffffff38;padding-top:12px}
+.line{flex-wrap:wrap}
+.entry{padding:15px 0;border-bottom:1px solid var(--line)}
+.entry:last-child{border:none;padding-bottom:0}
+.entry>span:first-of-type{flex:1 1 130px}
+.entry>span:last-child{text-align:right}
+label,.optional{display:block;font-weight:600;font-size:14px;margin-top:16px}
+input,select,textarea{display:block;width:100%;max-width:100%;border:1px solid #b6c5d6;border-radius:10px;background:white;padding:11px;color:var(--navy);font:16px system-ui;min-height:48px;margin-top:6px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--navy);margin:0}
+input[type=hidden]{display:none}
+:focus-visible{outline:3px solid #5796dc;outline-offset:2px}
+.primary,.secondary{background:var(--navy);color:white;display:block;border-radius:11px;width:100%;margin-top:18px;min-height:50px;text-align:center;padding:13px}
+.secondary{background:#e9f0fa;color:var(--navy)}
+button:disabled{opacity:.55;cursor:default}
+summary{cursor:pointer;padding:6px 0}
+.tag{display:inline-block;padding:3px 9px;font-size:12px;border-radius:20px;background:#fff2d9;color:#814805;font-weight:600}
+.ok,.notice{background:#def5ec;color:var(--green)}
+.notice{padding:12px;border-radius:10px;margin-block:10px}
+.error,.warning{color:#882f24;background:#ffebe5}
+.pair>*{flex:1}
+.actions{flex-wrap:wrap;margin-top:14px}
+footer{position:fixed;bottom:0;left:0;right:0;z-index:5;padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line)}
+.tabs{gap:0;padding-inline:4px}
+.tabs a{flex:1;display:grid;justify-items:center;gap:4px;font-size:12px;padding:12px 0;color:var(--muted);border-top:3px solid transparent}
+.tabs a[aria-current]{color:var(--navy);border-color:var(--navy);background:#eff5fc}
+.receipt-actions,.receipt-actions>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.receipt-actions{justify-content:space-between;margin-bottom:10px}
+.receipt-actions .btn{background:white;border:1px solid #cbd7e3;border-radius:10px;padding:11px 13px;display:inline-block}
+.receipt-actions .btn-primary{background:var(--navy);color:white}
+.receipt-actions .btn-outline-success{color:var(--green)}
+#receipt-document .spm-eyebrow{font-size:13px;font-weight:600;color:#446483}
+#receipt-document .badge{display:inline-block;padding:5px 10px;border-radius:12px;background:#def5ec;color:var(--green);font-weight:600;font-size:13px;margin:10px 0 4px}
+#receipt-document .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px;border-block:1px dashed #bdccda;padding-block:16px;margin-block:16px}
+#receipt-document .fs-3{font-size:23px;color:var(--navy)}
+#receipt-document .fw-bold{font-weight:700}
+#receipt-document .text-secondary{font-size:13px;color:var(--muted)}
+#receipt-document .bg-light{background:#f2f6fa;padding:14px;border-radius:10px;margin-top:16px}
+#receipt-document table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}
+#receipt-document :is(th,td){padding:9px 3px;border-bottom:1px solid var(--line)}
+#receipt-document .text-end{text-align:right}
+#queue-items p{margin-top:10px}
+@media(max-width:540px){.pair{display:block}.entry{gap:8px}.receipt-actions .btn{font-size:14px}}
+@media print{header,footer,.no-print,.notice{display:none!important}main{padding:0}body{background:white}#receipt-document{margin:0;box-shadow:none}}
+</style>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+{% url 'collector-workspace' as workspace %}
+{% url 'cash-custody' as handovers %}
+<header><div class="bar">
+<span class="avatar" aria-hidden="true">{{ request.user.get_full_name|default:request.user.username|first|upper }}</span>
+<div><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Cash collector</small></div>
+<form action="{% url 'logout' %}" method="post">{% csrf_token %}<button type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>Sign out</button></form>
+</div></header>
+<main>
+{% for message in messages %}<div role="alert" class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+<footer><nav class="tabs" aria-label="Collector">
+<a href="{{ workspace }}"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M5 12h.1M19 12h.1"/></svg>Collect</a>
+<a href="{{ workspace }}#receipts"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6"/></svg>Receipts</a>
+<a href="{{ handovers }}"><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M3 7l4 4m14 6-4-4"/></svg>Handovers</a>
+<a href="{% url 'password_change' %}"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Password</a>
+</nav></footer>
+{% include 'core/pwa_script.html' %}
+<script>
+function showTab() {
+  const tabs = document.querySelectorAll('.tabs a');
+  tabs.forEach((a) => a.removeAttribute('aria-current'));
+  const index = document.getElementById('daily')
+    ? 2
+    : location.hash === '#receipts' || document.getElementById('receipt-document')
+      ? 1
+      : 0;
+  tabs[index].setAttribute('aria-current', 'page');
+}
+showTab();
+addEventListener('hashchange', showTab);
+addEventListener('pageshow', (event) => {
+  if (event.persisted && navigator.onLine) location.reload();
+});
+</script>
+<script>
+(() => {
+  // Checking a background tab must never keep it signed in.
+  let checking = false;
+  async function checkSession() {
+    if (checking || document.hidden || !navigator.onLine) return;
+    checking = true;
+    try {
+      const response = await fetch("{% url 'collector-session' %}", {
+        cache: 'no-store', redirect: 'manual', credentials: 'same-origin'
+      });
+      const ended = [401, 403].includes(response.status) || response.type === 'opaqueredirect';
+      if (ended || (response.ok && (await response.json()).collector !== '{{ request.user.pk }}')) {
+        location.replace("{% url 'login' %}?expired=1");
+      }
+    } catch {
+      // Leave the device queue available during a network interruption.
+    } finally {
+      checking = false;
+    }
+  }
+  document.addEventListener('visibilitychange', checkSession);
+  setInterval(checkSession, 60000);
+})();
+</script>
+</body>
+</html>

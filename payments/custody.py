@@ -47,7 +47,8 @@ def centre(request):
         verified=Sum("amount", filter=Q(status="VERIFIED")),
         pending=Sum("amount", filter=Q(status="PENDING")),
     ).order_by("recorded_by__username")
-    return render(request, "rent/custody.html", {"receipts": receipts, "expected": sum((p.amount for p in receipts), Decimal("0")), "history": Paginator(history, 25).get_page(request.GET.get("page")), "manager": manager, "performance": performance, "report_date": report_date})
+    template = "collector/handover.html" if getattr(request, "collector", False) else "rent/custody.html"
+    return render(request, template, {"receipts": receipts, "expected": sum((p.amount for p in receipts), Decimal("0")), "history": Paginator(history, 25).get_page(request.GET.get("page")), "manager": manager, "performance": performance, "report_date": report_date})
 
 @login_required
 @require_POST
@@ -206,7 +207,8 @@ def workspace(request):
     guard(request)
     own = Payment.objects.filter(recorded_by=request.user, method="CASH", tenancy__unit__property__in=visible_properties(request.user))
     today = own.filter(created_at__date=timezone.localdate(), status__in=["PENDING","VERIFIED"])
-    return render(request, "rent/collector.html", {
+    template = "collector/workspace.html" if getattr(request, "collector", False) else "rent/collector.html"
+    return render(request, template, {
         "cash_form": CashPaymentForm(properties=visible_properties(request.user)),
         "submission": uuid4(),
         "today_total": today.aggregate(total=Sum("amount"))["total"] or Decimal("0"),

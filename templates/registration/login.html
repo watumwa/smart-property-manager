@@ -25,6 +25,7 @@ footer{text-align:center;color:#5c6d72;margin-top:22px;font-size:12px;line-heigh
 <div class="brand"><span class="brand-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span>Smart Property Manager</div>
 <section class="login-card" aria-labelledby="login-title">
 <h1 id="login-title">Sign in</h1>
+{% if request.GET.expired %}<p role="status">Your session ended. Sign in again and check your records before retrying.</p>{% endif %}
 {% if form.non_field_errors %}<div class="error" role="alert">{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>{% endif %}
 <form method="post" id="login-form">
 {% csrf_token %}

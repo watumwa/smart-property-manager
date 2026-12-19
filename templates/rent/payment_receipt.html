@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends request.collector|yesno:"collector/base.html,base.html,base.html" %}
 {% block title %}Receipt {{ payment.display_reference }} · Smart Property Manager{% endblock %}
 {% block extra_head %}
 <style>
@@ -23,7 +23,7 @@
 {% endblock %}
 {% block content %}
 <div class="receipt-actions d-flex justify-content-between align-items-center mb-4">
-  <a href="{% if request.portal %}/portal/{% else %}/payments/{% endif %}" class="btn btn-light border"><i class="bi bi-arrow-left me-2"></i>Payments</a>
+  <a href="{% if request.collector %}{% url 'collector-workspace' %}#receipts{% elif request.portal %}/portal/{% else %}/payments/{% endif %}" class="btn btn-light border"><i class="bi bi-arrow-left me-2"></i>{% if request.collector %}Receipts{% else %}Payments{% endif %}</a>
   <div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-light border" onclick="printReceipt(58)">58mm</button><button type="button" class="btn btn-light border" onclick="printReceipt(80)">80mm</button><button type="button" class="btn btn-primary" onclick="printReceipt(0)"><i class="bi bi-printer me-2"></i>Print A4</button></div>
 </div>
 
