@@ -7,9 +7,9 @@
     <h1 class="spm-page-title">Tenant register</h1>
     <p class="spm-subtitle">View tenant contact details and the units linked to each tenancy.</p>
   </div>
-  <div class="d-flex gap-2">
-    <a class="btn btn-outline-primary" href="tenancies/new/"><i class="bi bi-house-add me-2"></i>Existing tenant</a>
-    <a class="btn btn-primary" href="new/"><i class="bi bi-person-plus me-2"></i>Register move-in</a>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-primary" href="tenancies/new/"><i class="bi bi-house-add me-2"></i>New agreement for existing tenant</a>
+    <a class="btn btn-primary" href="new/"><i class="bi bi-person-plus me-2"></i>Register new tenant</a>
   </div>
 </div>
 
@@ -30,7 +30,7 @@
         {% for t in tenants %}
           {% for tenancy in t.visible_tenancies %}
           <tr>
-            <td><div class="d-flex align-items-center gap-2"><span class="spm-user-dot">{{ t.full_name|slice:":1"|upper }}</span><span class="fw-semibold">{{ t.full_name }}</span>{% if manager %}<a class="btn btn-sm btn-light border" href="{% url 'tenant-edit' t.pk %}">Edit</a>{% endif %}</div></td>
+            <td><div class="d-flex align-items-center gap-2"><span class="spm-user-dot">{{ t.full_name|slice:":1"|upper }}</span><span class="fw-semibold">{{ t.full_name }}</span>{% if manager %}<a class="btn btn-sm btn-light border" aria-label="Edit {{ t.full_name }}" href="{% url 'tenant-edit' t.pk %}">Edit</a>{% endif %}</div></td>
             <td>{{ t.phone|default:"—" }}</td>
             <td>{{ t.email|default:"—" }}</td>
             <td><span class="fw-semibold">{{ tenancy.unit.property.name }}</span><div class="small text-secondary">Unit {{ tenancy.unit.unit_number }}</div></td>

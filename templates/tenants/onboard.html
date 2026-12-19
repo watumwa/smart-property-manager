@@ -11,14 +11,14 @@
 <p class="small text-secondary">Amounts in UGX. Leave the billing day blank for monthly anniversaries. The first period runs from move-in to the day before next month’s billing date. Enter the agreed first rent for a different billing day.</p>
 {{ form.non_field_errors }}<div class="row g-3">{% for f in form %}{% if f.name == 'grace_days' %}</div></section>
 <section data-step="Payments" class="spm-card p-4 mb-3"><h2 class="h5">Penalties and opening payments</h2><p class="small text-secondary">Only enter cash physically received. Leave optional payments blank if no cash was collected.</p><div class="row g-3">{% endif %}<div class="col-md-6 col-xl-4">{% include "core/field.html" %}</div>{% endfor %}</div></section>
-<section data-step="Review" class="p-4 rounded-3 text-white mb-3" style="background:#142D50">
+<section data-step="Review" class="spm-card p-4 mb-3">
 <h2 class="h5">Review before activation</h2>
 <p id="preview" aria-live="polite"></p>
 <label><input type="checkbox" name="confirm" required> I confirm the rent and penalty terms for every period from move-in through today. Activation creates those bills. Cash awaits verification.</label>
 <p class="small mt-2">For new agreements only. Existing paid periods must be reconciled before importing an older agreement.</p>
-<button class="btn btn-light">Activate tenancy</button> <a class="btn btn-link text-white" href="/tenants/">Cancel</a>
+<button class="btn btn-primary">Activate tenancy</button> <a class="btn btn-link" href="/tenants/">Cancel</a>
 </section>
-<div id="controls" hidden class="text-end"><button class="btn btn-light border" type="button" id="back">Back</button> <button class="btn btn-primary px-4" id="forward" type="button">Continue</button></div></form>
+<div id="controls" hidden class="spm-wizard-controls text-end"><button class="btn btn-light border" type="button" id="back">Back</button> <button class="btn btn-primary px-4" id="forward" type="button">Continue</button></div></form>
 {{ rates|json_script:"rates" }}
 {% endblock %}
 {% block extra_js %}
@@ -62,7 +62,7 @@ back.onclick=()=>show(index-1);
 forward.onclick=()=>{
  const bad=steps[index].querySelector(":invalid");
  if(bad){bad.reportValidity();return}
- show(index+1);
+ show(index+1);window.scrollTo({top:0,behavior:"auto"});
 };
 form.addEventListener('invalid',e=>{const n=steps.indexOf(e.target.closest('[data-step]'));if(n>=0&&steps[n].hidden&&!form.dataset.checking){form.dataset.checking="1";show(n);setTimeout(()=>delete form.dataset.checking,0)}},true);
 document.addEventListener("input",preview);

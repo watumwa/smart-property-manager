@@ -13,7 +13,7 @@
   </div>
 </div>
 
-<form class="d-flex gap-2 mb-4"><input type="search" name="q" value="{{ q }}" placeholder="Property, address or unit" aria-label="Search properties"><button class="btn btn-primary">Search</button><a href="." class="btn btn-light border">Clear</a></form>
+<form class="d-flex gap-2 flex-wrap mb-4"><input type="search" name="q" value="{{ q }}" placeholder="Property, address or unit" aria-label="Search properties"><button class="btn btn-primary">Search</button><a href="." class="btn btn-light border">Clear</a></form>
 {% for p in properties %}
 <section class="spm-card mb-4 overflow-hidden">
   <div class="p-3 p-lg-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -25,7 +25,7 @@
         <div class="small text-secondary mt-1">Landlord: {{ p.landlord }}</div>
       </div>
     </div>
-    <div class="text-secondary small"><i class="bi bi-door-closed me-1"></i>{{ p.units.count }} registered units{% if can_manage %}<div class="mt-2"><a class="btn btn-sm btn-light border" href="{% url 'property-edit' p.pk %}">Edit property</a> {% if not p.units.count %}<a class="btn btn-sm btn-outline-danger" href="{% url 'property-delete' p.pk %}">Delete</a>{% endif %}</div>{% endif %}</div>
+    <div class="text-secondary small"><i class="bi bi-door-closed me-1"></i>{{ p.units.count }} registered units{% if can_manage %}<div class="mt-2"><a class="btn btn-sm btn-light border" href="{% url 'property-edit' p.pk %}" data-entry>Edit property</a> {% if not p.units.count %}<a class="btn btn-sm btn-outline-danger" href="{% url 'property-delete' p.pk %}">Delete</a>{% endif %}</div>{% endif %}</div>
   </div>
   <div data-records class="table-responsive">
     <table class="table spm-table mb-0">
@@ -43,10 +43,10 @@
             {% else %}<span class="badge rounded-pill text-bg-secondary-subtle text-secondary-emphasis">{{ u.get_status_display }}</span>{% endif %}
           </td>
           <td class="small text-secondary">{{ u.notes|default:"—" }}</td>
-          <td>{% if can_manage %}<a class="btn btn-light border btn-sm" href="{% url 'unit-edit' u.pk %}">Edit</a> {% if u.status != 'OCCUPIED' %}<a class="btn btn-sm text-danger" href="{% url 'unit-delete' u.pk %}">Delete</a>{% endif %}{% endif %}</td>
+          <td>{% if can_manage %}<a class="btn btn-light border btn-sm" href="{% url 'unit-edit' u.pk %}" data-entry>Edit</a> {% if u.status != 'OCCUPIED' %}<a class="btn btn-sm text-danger" href="{% url 'unit-delete' u.pk %}">Delete</a>{% endif %}{% endif %}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="4" class="text-center text-secondary py-4">No units have been registered for this property yet.</td></tr>
+        <tr><td colspan="5" class="text-center text-secondary py-4">No units have been registered for this property yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
