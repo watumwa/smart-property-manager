@@ -7,10 +7,11 @@
     <h1 class="spm-page-title">{{ tenancy.tenant.full_name }}</h1>
     <p class="spm-subtitle">{{ tenancy.unit.property.name }} · Unit {{ tenancy.unit.unit_number }} · {{ tenancy.payment_reference }}</p>
   </div>
-  {% if request.portal %}<a class="btn btn-light border" href="/portal/">My rental</a><button class="btn btn-primary" onclick="window.print()">Print / Save PDF</button>{% else %}<a class="btn btn-light border" href="{% url 'tenant-list' %}"><i class="bi bi-arrow-left me-2"></i>Tenants</a>{% endif %}
+  <div class="d-flex gap-2 flex-wrap no-print">{% if request.portal %}<a class="btn btn-light border" href="/portal/">My rental</a>{% else %}<a class="btn btn-light border" href="{% url 'tenant-list' %}">Tenants</a>{% endif %}<button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print / Save PDF</button></div>
 </div>
 {% if not request.portal %}{% include "tenants/actions.html" %}{% endif %}
 
+<p class="small text-secondary">Account totals · Entire tenancy agreement</p>
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Rent charged</div><div class="spm-stat-value">UGX {{ rent_total|floatformat:"2g" }}</div></div></div>
   <div class="col-6 col-lg"><div class="spm-card spm-stat"><div class="spm-stat-label">Late fees</div><div class="spm-stat-value">UGX {{ late_fee_total|floatformat:"2g" }}</div></div></div>
@@ -43,8 +44,20 @@
   </div>
 </section>
 
-<section class="spm-card overflow-hidden">
+<section class="spm-card p-3 p-lg-4 mb-4"><h2 class="h5">Payment performance</h2><p class="mb-1">{{ settled_count }} of {{ charge_count }} billed periods fully settled</p><p class="small text-secondary mb-0">Settlement includes rent and penalties. This does not measure punctuality.</p></section>
+<section class="spm-card overflow-hidden" id="payment-history">
   <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Payments</h2><p class="small text-secondary mb-0">Payment history for this agreement.</p></div>
+<div class="p-3 border-bottom">
+<form method="get" class="row g-2 align-items-end no-print">
+<div class="col-6 col-lg"><label for="start">From</label><input id="start" type="date" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+<div class="col-6 col-lg"><label for="end">To</label><input id="end" type="date" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+<div class="col-6 col-lg"><label for="method">Method</label><select id="method" name="method"><option value="">All methods</option>{% for value,label in methods %}<option value="{{ value }}" {% if selected_method == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+<div class="col-6 col-lg"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+<div class="col-12 d-flex flex-wrap gap-2"><button class="btn btn-primary">Apply filters</button><a href="?" class="btn btn-light border">Reset</a><button name="export" value="csv" class="btn btn-outline-secondary"><i class="bi bi-download me-2"></i>Export CSV (Excel)</button></div>
+</form>
+<p class="small text-secondary mt-3 mb-1">Selected payments · {{ start|date:"d M Y"|default:"All dates" }} to {{ end|date:"d M Y"|default:"Present" }}</p>
+<div class="d-flex flex-wrap gap-3"><strong>Verified: UGX {{ filtered_verified|floatformat:"2g" }}</strong><span>Pending: UGX {{ filtered_pending|floatformat:"2g" }}</span></div>
+</div>
   <div class="table-responsive">
     <table class="table spm-table mb-0">
       <thead><tr><th>Date</th><th>Reference</th><th>Method</th><th>Amount</th><th>Allocated</th><th>Credit</th><th>Status</th><th></th></tr></thead>

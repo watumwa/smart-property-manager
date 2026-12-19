@@ -1,4 +1,7 @@
 from decimal import Decimal
+import csv
+from django.http import HttpResponse
+from django.utils.dateparse import parse_date
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -120,4 +123,42 @@ def tenancy_statement(request, pk):
             Decimal("0.00"),
         ),
     }
+    def read_date(key):
+        try:
+            return parse_date(request.GET.get(key, ""))
+        except ValueError:
+            return None
+
+    start, end = read_date("start"), read_date("end")
+    method = request.GET.get("method", "")
+    status = request.GET.get("status", "")
+    filtered = [
+        p for p in payments
+        if (not start or p.payment_date.date() >= start)
+        and (not end or p.payment_date.date() <= end)
+        and (not method or p.method == method)
+        and (not status or p.status == status)
+    ]
+    context.update(
+        payments=filtered, start=start, end=end, selected_method=method,
+        selected_status=status,
+        methods=sorted({(p.method, p.get_method_display()) for p in payments}),
+        statuses=sorted({(p.status, p.get_status_display()) for p in payments}),
+        filtered_verified=sum((p.amount for p in filtered if p.status == "VERIFIED"), Decimal("0")),
+        filtered_pending=sum((p.amount for p in filtered if p.status == "PENDING"), Decimal("0")),
+        settled_count=sum(c.total_balance == 0 for c in charges),
+        charge_count=len(charges),
+    )
+    if request.GET.get("export") == "csv":
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="tenant-payments-{tenancy.pk}.csv"'
+        response["Cache-Control"] = "no-store"
+        writer = csv.writer(response)
+        writer.writerow(["Payment date", "Reference", "Method", "Amount UGX", "Status"])
+        def safe(value):
+            value = str(value)
+            return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
+        for p in filtered:
+            writer.writerow([p.payment_date.isoformat(), safe(p.display_reference), safe(p.get_method_display()), p.amount, safe(p.get_status_display())])
+        return response
     return render(request, "tenants/statement.html", context)
