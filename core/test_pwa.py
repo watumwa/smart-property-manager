@@ -10,7 +10,7 @@ class PwaTests(TestCase):
     def test_worker_and_offline(self):
         response = self.client.get(reverse("pwa-worker"))
         self.assertEqual(response["Service-Worker-Allowed"], "/")
-        self.assertContains(response, "spm-public-v1")
+        self.assertContains(response, "spm-public-v2")
         self.assertContains(self.client.get(reverse("pwa-offline")), "offline")
 
     def test_icons(self):
