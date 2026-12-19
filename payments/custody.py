@@ -192,3 +192,21 @@ def reconcile_deposit(request, pk):
         bank.save(update_fields=["reconciliation_status","updated_at"])
     messages.success(request, "Bank deposit reconciled without creating another tenant payment.")
     return redirect("cash-custody")
+
+
+@login_required
+def workspace(request):
+    from uuid import uuid4
+    from django.db.models import Sum
+    from .forms import CashPaymentForm
+    guard(request)
+    own = Payment.objects.filter(recorded_by=request.user, method="CASH", tenancy__unit__property__in=visible_properties(request.user))
+    today = own.filter(created_at__date=timezone.localdate(), status__in=["PENDING","VERIFIED"])
+    return render(request, "rent/collector.html", {
+        "cash_form": CashPaymentForm(properties=visible_properties(request.user)),
+        "submission": uuid4(),
+        "today_total": today.aggregate(total=Sum("amount"))["total"] or Decimal("0"),
+        "today_count": today.count(),
+        "unsubmitted": available(request.user).aggregate(total=Sum("amount"))["total"] or Decimal("0"),
+        "recent": own.select_related("tenancy__tenant","tenancy__unit").order_by("-pk")[:20],
+    })

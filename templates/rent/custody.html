@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between gap-2 mb-4"><div><h1 class="spm-page-title">Cash collection centre</h1><p class="spm-subtitle">Track cash receipts and independently confirm physical handovers.</p></div><a class="btn btn-primary align-self-start" href="{% url 'payment-list' %}#cash">Record cash</a></div>
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-4"><div><h1 class="spm-page-title">Cash collection centre</h1><p class="spm-subtitle">Track cash receipts and independently confirm physical handovers.</p></div><a class="btn btn-primary align-self-start" href="{% url 'collector-workspace' %}">Record cash</a></div>
 <section class="spm-card p-3 mb-4"><div class="small text-secondary">My eligible cash receipts not submitted</div><div class="fs-3 fw-semibold">UGX {{ expected|floatformat:"2g" }}</div><p class="small text-secondary">Includes pending and verified receipts. Handover does not verify or allocate tenant payments.</p>
 <form method="post" action="{% url 'cash-handover-submit' %}">{% csrf_token %}
 {% for p in receipts %}<label class="d-flex align-items-center gap-3 py-3 border-bottom"><input type="checkbox" name="receipt" value="{{ p.pk }}" style="width:auto" checked><span class="flex-grow-1">{{ p.tenancy.tenant.full_name }}<span class="d-block small text-secondary">{{ p.display_reference }} · {{ p.get_status_display }}</span></span><strong>UGX {{ p.amount|floatformat:"2g" }}</strong></label>{% empty %}<p>No eligible receipts.</p>{% endfor %}
