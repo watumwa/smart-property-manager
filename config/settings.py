@@ -182,4 +182,7 @@ if PRODUCTION:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = int(os.getenv("HSTS_SECONDS", "3600"))
+
+# Docker collects assets before Northflank injects runtime database credentials.
+if PRODUCTION or os.getenv("BUILD_STATIC_MANIFEST") == "1":
     STORAGES = {"default":{"BACKEND":"django.core.files.storage.FileSystemStorage"},"staticfiles":{"BACKEND":"whitenoise.storage.CompressedManifestStaticFilesStorage"}}
