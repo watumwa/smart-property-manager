@@ -14,6 +14,12 @@
   </div>
 </div>
 
+<nav class="dashboard-quick mb-3" aria-label="Quick actions">
+<a class="spm-card" href="/collections/"><i class="bi bi-wallet2"></i>Collections</a>
+<a class="spm-card" href="/calendar/"><i class="bi bi-calendar3"></i>Rent calendar</a>
+<a class="spm-card" href="/arrears/"><i class="bi bi-clock-history"></i>Arrears</a>
+<a class="spm-card" href="/reports/"><i class="bi bi-bar-chart-line"></i>Reports</a>
+</nav>
 <section class="portal-summary mb-3">
   <div><div>Verified receipts this month</div><strong class="fs-2">{{ received|report_value }}</strong><div class="small">Rent {{ rent_received|report_value }} · Fees {{ fees_received|report_value }} · Credit {{ credit|report_value }}</div></div>
   <div style="min-width:min(290px,100%)">Rent paid against this month’s bills
@@ -61,7 +67,7 @@
   <p class="small text-secondary mb-3">
     Confirm the unit number, tenant identity and current occupancy before treating them as verified records.
   </p>
-  <div class="table-responsive bg-white rounded-3 border">
+  <div data-records class="table-responsive bg-white rounded-3 border">
     <table class="table spm-table table-sm mb-0">
       <thead><tr><th>Property</th><th>Unit / source ID</th><th>Name in spreadsheet</th><th>Review note</th><th>Source</th></tr></thead>
       <tbody>

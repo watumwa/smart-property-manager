@@ -9,6 +9,7 @@
   </div>
 </div>
 
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Payment sections"><a class="btn btn-primary" href="#cash"><i class="bi bi-cash me-2"></i>Record cash</a><a class="btn btn-light border" href="#payment-register">Payment register</a>{% if can_manage %}<a class="btn btn-light border" href="#bank-import">Bank import</a>{% endif %}</nav>
 <div class="row g-3 mb-4">
   <div class="col-md-4">
     <div class="spm-card spm-stat">
@@ -45,12 +46,12 @@
     <div class="col-sm-6 col-lg-3"><label class="form-label small fw-semibold">{{ cash_form.payment_date.label }}</label>{{ cash_form.payment_date }}{{ cash_form.payment_date.errors }}</div>
     <div class="col-md-5"><label class="form-label small fw-semibold">Payer name</label>{{ cash_form.payer_name }}{{ cash_form.payer_name.errors }}</div>
     <div class="col-md-5"><label class="form-label small fw-semibold">{{ cash_form.source_note.label }}</label>{{ cash_form.source_note }}{{ cash_form.source_note.errors }}</div>
-    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100"><i class="bi bi-cash me-2"></i>Record</button></div>
+    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100"><i class="bi bi-cash me-2"></i>Submit for review</button></div>
   </form>
 </section>
 
 {% if can_manage %}
-<section class="spm-card p-3 p-lg-4 mb-4">
+<section id="bank-import" class="spm-card p-3 p-lg-4 mb-4">
   <div class="row align-items-start g-4">
     <div class="col-lg-5">
       <div class="spm-eyebrow">Statement import</div>
@@ -111,7 +112,7 @@
 </section>
 {% endif %}
 
-<section class="spm-card overflow-hidden">
+<section id="payment-register" class="spm-card overflow-hidden">
   <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Payment records</h2><p class="small text-secondary mb-0">Filter the register below. Totals above cover all records.</p>
 <form action="/payments/" class="mt-3 d-flex flex-wrap gap-2"><input name="q" class="flex-grow-1" style="width:auto" type="search" aria-label="Find a payment" value="{{ q }}" placeholder="Tenant, receipt or unit"><select style="width:auto" name="state" aria-label="Payment status"><option value="">All statuses</option>{% for key,label in states %}<option value="{{ key }}" {% if state == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn btn-primary">Filter</button><a class="btn btn-light border" href="/payments/">Clear</a></form></div>
   <div data-records class="table-responsive">

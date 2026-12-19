@@ -1,6 +1,24 @@
 <div class="pwa-status no-print" style="position:fixed;top:0;left:0;right:0;z-index:1090;text-align:center;background:#fff3cd;color:#664d03;padding:6px;font-size:.85rem" role="status" hidden id="connection-status">Offline — reconnect before submitting payments or changes.</div>
+<div id="pwa-actions" hidden class="no-print" style="position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:1032;background:white;color:#10243e;border:1px solid #dfe6ee;border-radius:12px;padding:12px;box-shadow:0 6px 24px #10243e20;max-width:calc(100vw - 32px)">
+<button id="pwa-install" hidden type="button" class="btn btn-primary btn-sm">Install app</button>
+<button id="pwa-update" hidden type="button" class="btn btn-primary btn-sm">Update available</button>
+<button id="pwa-dismiss" type="button" class="btn btn-light btn-sm">Later</button>
+<p id="pwa-help" hidden class="small mb-0 mt-2">On iPhone, use Safari Share → Add to Home Screen.</p></div>
 <script>
 (()=>{const status=document.getElementById('connection-status');const sync=()=>{status.hidden=navigator.onLine};window.addEventListener('online',sync);window.addEventListener('offline',sync);sync();
-if('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/service-worker.js').catch(()=>{});
+const panel=document.getElementById('pwa-actions'), install=document.getElementById('pwa-install'), update=document.getElementById('pwa-update'), help=document.getElementById('pwa-help');
+let promptEvent;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;install.hidden=false;panel.hidden=false});
+install.onclick=async()=>{if(!promptEvent)return;await promptEvent.prompt();promptEvent=null;install.hidden=true;panel.hidden=update.hidden};
+document.getElementById('pwa-dismiss').onclick=()=>{panel.hidden=true};
+window.addEventListener('appinstalled',()=>{install.hidden=true;panel.hidden=update.hidden});
+if(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone&&!sessionStorage.getItem('spm-ios-tip')){help.hidden=false;panel.hidden=false;sessionStorage.setItem('spm-ios-tip','1')}
+if('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/service-worker.js').then(reg=>{
+ const offer=()=>{if(reg.waiting&&navigator.serviceWorker.controller){update.hidden=false;panel.hidden=false}};
+ offer();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',offer)});
+ let requested=false;
+ update.onclick=()=>{if(!confirm('Reload to update? Save any unfinished forms first.'))return;requested=true;reg.waiting?.postMessage('ACTIVATE_UPDATE')};
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(requested)location.reload()});
+}).catch(()=>{});
 })();
 </script>
