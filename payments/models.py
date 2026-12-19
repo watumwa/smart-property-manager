@@ -230,3 +230,10 @@ class CashHandoverItem(models.Model):
     handover = models.ForeignKey(CashHandover, on_delete=models.PROTECT, related_name="items")
     payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="handover_item")
     amount = models.DecimalField(max_digits=14, decimal_places=2)
+
+
+class CashDiscrepancyResolution(TimeStampedModel):
+    handover = models.OneToOneField(CashHandover, on_delete=models.PROTECT, related_name="resolution")
+    outcome = models.CharField(max_length=20, choices=[("RECOVERED","Recovered"),("WRITE_OFF","Authorized write-off"),("EXCESS","Excess accounted for")])
+    note = models.CharField(max_length=255)
+    resolved_by = models.ForeignKey("auth.User", on_delete=models.PROTECT)

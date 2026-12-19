@@ -2,6 +2,7 @@ from django.urls import path
 from . import views, custody
 
 urlpatterns = [
+    path('cash/handover/<int:pk>/resolve/', custody.resolve, name='cash-handover-resolve'),
     path('cash/custody/', custody.centre, name='cash-custody'),
     path('cash/handover/', custody.submit, name='cash-handover-submit'),
     path('cash/handover/<int:pk>/receive/', custody.receive, name='cash-handover-receive'),

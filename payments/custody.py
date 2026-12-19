@@ -107,3 +107,34 @@ def receive(request, pk):
         handover.save(update_fields=["counted", "reconciliation_note", "received_by", "received_at", "updated_at"])
     messages.success(request, "Cash count recorded. Tenant payment verification remains separate.")
     return redirect("cash-custody")
+
+
+class ResolutionForm(forms.Form):
+    outcome = forms.ChoiceField(choices=[("RECOVERED","Recovered"),("WRITE_OFF","Authorized write-off"),("EXCESS","Excess accounted for")])
+    note = forms.CharField(max_length=255)
+
+@login_required
+@require_POST
+def resolve(request, pk):
+    from .models import CashDiscrepancyResolution
+    guard(request)
+    if not is_manager(request.user):
+        raise PermissionDenied
+    form = ResolutionForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Choose an outcome and provide a resolution explanation.")
+        return redirect("cash-custody")
+    with transaction.atomic():
+        h = get_object_or_404(CashHandover.objects.select_for_update(), pk=pk, received_at__isnull=False)
+        if request.user.pk in (h.collector_id, h.received_by_id):
+            raise PermissionDenied
+        if not h.discrepancy or CashDiscrepancyResolution.objects.filter(handover=h).exists():
+            messages.error(request, "No unresolved discrepancy exists.")
+            return redirect("cash-custody")
+        outcome = form.cleaned_data["outcome"]
+        if (h.discrepancy > 0) != (outcome == "EXCESS"):
+            messages.error(request, "The resolution must match the discrepancy type.")
+            return redirect("cash-custody")
+        CashDiscrepancyResolution.objects.create(handover=h, outcome=outcome, note=form.cleaned_data["note"], resolved_by=request.user)
+    messages.success(request, "Discrepancy resolution recorded. Original cash count and tenant payments remain unchanged.")
+    return redirect("cash-custody")
