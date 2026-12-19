@@ -98,4 +98,20 @@ form[aria-busy=true] button:not([type=button])::after {content:"";display:inline
 body:has(#entry-panel[open]) {overflow:hidden}
 a[data-entry][aria-busy=true] {opacity:.6;cursor:progress}
 @media(max-width:767px){.mobile-records td {min-width:0!important}.mobile-records select{max-width:100%}}
+
+.spm-bottom-nav{display:none}
+.spm-nav-link,.btn{transition:background-color .15s,border-color .15s,color .15s}
+.spm-card{min-width:0}
+@media(max-width:991.98px){
+ .spm-sidebar.offcanvas-lg{width:min(272px,88vw);height:100dvh;min-height:0}
+ .spm-content{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+ .spm-bottom-nav{position:fixed;inset:auto 0 0;z-index:1025;display:flex;background:white;border-top:1px solid var(--spm-border);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));justify-content:space-around}
+ .spm-bottom-nav a,.spm-bottom-nav button{flex:1;min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#52647b;font-size:.69rem;text-decoration:none;border:0;background:none}
+ .spm-bottom-nav i{font-size:1.25rem}
+ .spm-bottom-nav [aria-current=page]{color:#1d4e89;font-weight:700;background:#edf4fc;border-radius:8px}
+ .spm-topbar{gap:8px}.spm-topbar>.d-flex{gap:8px!important}
+ .spm-content .btn{min-height:44px}
+ #entry-panel{width:100%;padding:18px}
+}
+@media print{.spm-bottom-nav,.pwa-status{display:none!important}}
 </style>

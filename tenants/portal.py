@@ -39,7 +39,7 @@ class PortalBoundary:
             return
         request.portal = account
         name = request.resolver_match.view_name
-        if name == "logout":
+        if name == "logout" or name.startswith("pwa-"):
             return
         if account.must_change and name != "portal-password":
             return redirect("portal-password")

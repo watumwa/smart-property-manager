@@ -1,0 +1,12 @@
+<nav class="spm-bottom-nav" aria-label="Quick navigation">
+{% if request.portal %}
+<a href="/portal/" {% if request.path == '/portal/' %}aria-current="page"{% endif %}><i class="bi bi-house" aria-hidden="true"></i>My rental</a>
+<a href="/inbox/" {% if request.path == '/inbox/' %}aria-current="page"{% endif %}><i class="bi bi-bell" aria-hidden="true"></i>Alerts</a>
+{% else %}
+<a href="/" {% if request.path == '/' %}aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i>Home</a>
+<a href="/properties/" {% if '/properties/' in request.path %}aria-current="page"{% endif %}><i class="bi bi-buildings" aria-hidden="true"></i>Properties</a>
+<a href="/collections/" {% if '/collections/' in request.path %}aria-current="page"{% endif %}><i class="bi bi-wallet2" aria-hidden="true"></i>Collect</a>
+<a href="/tenants/" {% if '/tenants/' in request.path %}aria-current="page"{% endif %}><i class="bi bi-people" aria-hidden="true"></i>Tenants</a>
+{% endif %}
+<button type="button" data-bs-toggle="offcanvas" data-bs-target="#navigation" aria-controls="navigation"><i class="bi bi-list" aria-hidden="true"></i>More</button>
+</nav>

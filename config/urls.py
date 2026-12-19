@@ -3,6 +3,7 @@ from django.urls import include, path
 
 from core.reports import reports
 from core.views import dashboard
+from core import pwa
 from operations import views as ops
 from operations.landlords import owners
 from rent.views import centre
@@ -12,6 +13,12 @@ urlpatterns = [
     path(f"{mode}/", centre, {"mode": mode}, name=mode)
     for mode in ("collections", "calendar", "arrears")
 ] + [
+    path("manifest.webmanifest", pwa.manifest, name="pwa-manifest"),
+    path("service-worker.js", pwa.worker, name="pwa-worker"),
+    path("app-icon.svg", pwa.icon, name="pwa-icon"),
+    path("app-icon-192.png", pwa.png_icon, {"size": 192}, name="pwa-icon-192"),
+    path("app-icon-512.png", pwa.png_icon, {"size": 512}, name="pwa-icon-512"),
+    path("offline/", pwa.offline, name="pwa-offline"),
     path("landlords/", owners, name="owner-list"),
     path("landlords/<int:pk>/", owners, name="owner-account"),
     path("operations/<str:kind>/", ops.register, name="register"),
