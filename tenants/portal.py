@@ -48,6 +48,8 @@ class PortalBoundary:
             "portal",
             "portal-password",
             "tenant-file",
+            "inspection",
+            "inspection-photo",
             "payment-receipt",
             "inbox",
             "tenancy-statement",

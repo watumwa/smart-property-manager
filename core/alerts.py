@@ -6,6 +6,8 @@ from django.core.paginator import Paginator
 from django.db.models import F, Q
 from django.utils import timezone
 
+from movein.models import VacateNotice
+from movein.readiness import inspections_ready
 from operations.models import LandlordPayout, MaintenanceRequest
 from payments.models import CashHandover, CollectionAttempt, Payment
 from tenants.models import Tenancy
@@ -84,6 +86,17 @@ def sources(request, q=""):
             repairs.exclude(status__in=["COMPLETED", "CANCELLED"]),
             search,
         )
+        if inspections_ready():
+            entries["vacating"] = (
+                "Move-outs",
+                VacateNotice.objects.filter(
+                    tenancy__status="ACTIVE", tenancy__unit__property__in=sites, withdrawn=False
+                )
+                .select_related("tenancy__tenant", "tenancy__unit__property")
+                .order_by("intended_date", "pk"),
+                Q(tenancy__tenant__full_name__icontains=q)
+                | Q(tenancy__unit__property__name__icontains=q),
+            )
         entries["expiry"] = (
             "Expiring soon",
             Tenancy.objects.filter(

@@ -5,7 +5,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 <div><div class="spm-eyebrow">{{ lease.unit }} · {{ lease.get_status_display }}</div><h1 class="spm-page-title">{{ lease.tenant }}</h1></div>
 <div><a class="btn btn-light border" href="{% url 'tenancy-statement' lease.pk %}">Statement</a> {% if lease.agreement_file %}<a class="btn btn-outline-primary" href="{% url 'tenant-file' lease.pk %}">Agreement</a>{% endif %}</div></div>
-<nav class="focus-strip mb-3 no-print"><a href="/inbox/">{{ unread }} unread notification{{ unread|pluralize }}</a><a href="#portal-payments">Payment history</a><a href="#portal-repairs">Maintenance</a><a href="/portal/password/">Change password</a></nav>
+<nav class="focus-strip mb-3 no-print"><a href="/inbox/">{{ unread }} unread notification{{ unread|pluralize }}</a><a href="#portal-payments">Payment history</a><a href="{% url 'inspection' lease.pk %}">Inspections &amp; move-out</a><a href="#portal-repairs">Maintenance</a><a href="/portal/password/">Change password</a></nav>
 <section class="portal-summary mb-4">
 <div><div class="small">Total due now · UGX</div><strong class="fs-2">{{ total|floatformat:"2g" }}</strong><div class="small">Rent {{ rent|floatformat:"2g" }} · Fees {{ fees|floatformat:"2g" }}</div></div>
 <div>Next uncovered rent<h2 class="h5 mt-2">{{ due|date:"d M Y"|default:"No upcoming period" }}</h2>Payment code <strong>{{ lease.payment_reference }}</strong></div>

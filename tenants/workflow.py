@@ -23,6 +23,7 @@ from rent.services import assess_late_fees, generate_charge_for_tenancy
 from .forms import TenantForm
 from movein.models import MoveIn
 from movein.services import activate, coverage, settle
+from movein.readiness import inspections_ready
 from .models import DepositEntry, Tenancy, Tenant
 
 
@@ -264,7 +265,11 @@ def onboard(request, existing=False):
 
 
 def account_context(lease, user):
+    ready = inspections_ready()
     return dict(
+        vacating=ready and lease.vacate_notices.filter(withdrawn=False).exists(),
+        inspecting=ready and lease.inspections.filter(superseded=False).exists(),
+        outgoing=ready and lease.inspections.filter(stage="OUT", superseded=False).exists(),
         advance=coverage(lease),
         manager=is_manager(user),
         held=held(lease),
@@ -276,7 +281,7 @@ def account_context(lease, user):
 
 
 @transaction.atomic
-def adjust(user, pk, data):
+def adjust(user, pk, data, *, clearance=None):
     if not is_manager(user):
         raise PermissionDenied
     lease = get_object_or_404(
@@ -290,6 +295,17 @@ def adjust(user, pk, data):
         raise ValueError("A reason of up to 255 characters is required.")
     today = timezone.localdate()
     target = data.get("target", "")
+    if action in ("REFUND", "DEDUCTION", "RECEIPT", "EXIT") and inspections_ready():
+        pending = lease.vacate_notices.filter(withdrawn=False).exists()
+        if action == "EXIT" and (pending or lease.inspections.filter(superseded=False).exists()):
+            if not clearance or not lease.inspections.filter(
+                pk=clearance, stage="OUT", superseded=False, settled_at__isnull=False
+            ).exists():
+                raise ValueError("Finish the move-out in Inspections and clearance.")
+        if (pending and action in ("REFUND", "DEDUCTION")) or (
+            action == "RECEIPT" and lease.inspections.filter(stage="OUT", superseded=False).exists()
+        ):
+            raise ValueError("Use Inspections and clearance to settle this deposit.")
     if action == "ACTIVATE":
         if not activate(pk, today, user):
             raise ValueError("Check the move-in date and unit availability.")

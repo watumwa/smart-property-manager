@@ -1,0 +1,3 @@
+<div><small>{{ label }}</small><div><strong>{{ row.condition }}</strong> {{ row.detail }}</div>
+{% if row.cost != "0" %}<strong>UGX {{ row.cost|floatformat:"2g" }}</strong>{% endif %}
+{% if row.photo %}<a href="{% url 'inspection-photo' row.photo %}" target="_blank" rel="noopener"><img src="{% url 'inspection-photo' row.photo %}" alt="{{ label }} · {{ row.area }}"></a>{% endif %}</div>

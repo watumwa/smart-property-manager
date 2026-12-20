@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Inspections and clearance{% endblock %}
+{% block content %}
+<div class="spm-eyebrow">Property management</div>
+<h1 class="spm-page-title">Inspections and clearance</h1>
+<p class="spm-subtitle">Select an agreement to record its condition, review a notice or settle a security deposit.</p>
+<form class="filter-row mb-3 no-print">
+<input type="search" name="q" value="{{ q }}" placeholder="Tenant, property or unit" aria-label="Find agreement">
+<select name="state" aria-label="Inspection status">
+<option value="">All agreements</option>
+<option value="in" {% if state == 'in' %}selected{% endif %}>Missing move-in inspection</option>
+<option value="leaving" {% if state == 'leaving' %}selected{% endif %}>Notice to vacate</option>
+<option value="closed" {% if state == 'closed' %}selected{% endif %}>Clearance certificates</option>
+</select><button class="btn btn-primary">Filter</button>
+</form>
+<section class="spm-card p-3">
+{% for lease in page %}
+<a class="d-flex flex-wrap align-items-center justify-content-between gap-2 py-3 border-bottom text-decoration-none" href="{% url 'inspection' lease.pk %}">
+<div><strong>{{ lease.tenant }}</strong><div class="small text-secondary">{{ lease.unit }} · {{ lease.payment_reference }}</div></div>
+<span>{% if lease.cleared %}Clearance certificate{% elif lease.status == 'ENDED' %}Closed{% elif lease.leaving %}Notice to vacate{% elif lease.baseline %}Move-in recorded{% else %}Record move-in{% endif %} <i class="bi bi-chevron-right"></i></span></a>
+{% empty %}<p>No matching agreements.</p>{% endfor %}</section>
+{% include 'core/pager.html' %}
+{% endblock %}

@@ -53,6 +53,9 @@
   {% elif key == "mobile" %}
     <h2>Mobile payment review · UGX {{ row.amount|report_value }}</h2><p>{{ row.tenancy }} · {{ row.reference }}</p>
     <form method="post" action="{% url 'mobile-recheck' row.pk %}" data-confirm="Recheck with the provider and post a verified match?">{% csrf_token %}<button>Recheck with provider</button></form>
+  {% elif key == "vacating" %}
+    <h2>Notice to vacate · {{ row.intended_date|date:"j M Y" }}</h2><p>{{ row.tenancy }}</p>
+    <a class="act" href="{% url 'inspection' row.tenancy_id %}">Review clearance</a>
   {% elif key == "expiry" %}
     <h2>Agreement ends {{ row.end_date|date:"d M Y" }}</h2><p>{{ row }}</p>
     <a class="act" href="{% url 'tenancy-statement' row.pk %}">Review agreement</a>

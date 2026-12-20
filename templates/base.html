@@ -98,7 +98,8 @@
     <nav>
       <a class="spm-nav-link {% if request.path == '/' %}active{% endif %}" href="/"><i class="bi bi-grid-1x2"></i> Dashboard</a>
       <a class="spm-nav-link {% if '/properties/' in request.path %}active{% endif %}" href="/properties/"><i class="bi bi-buildings"></i> Properties</a>
-      <a class="spm-nav-link {% if '/tenants/' in request.path %}active{% endif %}" href="/tenants/"><i class="bi bi-people"></i> Tenants</a>
+      <a class="spm-nav-link {% if '/tenants/' in request.path and '/tenants/inspections/' not in request.path %}active{% endif %}" href="/tenants/"><i class="bi bi-people"></i> Tenants</a>
+      <a class="spm-nav-link {% if '/tenants/inspections/' in request.path %}active{% endif %}" href="{% url 'inspection-list' %}"><i class="bi bi-clipboard-check"></i> Inspections</a>
       <div class="spm-nav-label">Rent &amp; payments</div>
       <a class="spm-nav-link {% if '/rent/' in request.path %}active{% endif %}" href="/rent/"><i class="bi bi-receipt"></i> Rent management</a>
       <a class="spm-nav-link {% if '/collections/' in request.path %}active{% endif %}" href="/collections/"><i class="bi bi-cash-stack"></i> Rent collection</a>

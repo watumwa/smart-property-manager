@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Inspection · {{ lease.unit }}{% endblock %}
+{% block content %}
+<style>
+.walk{max-width:1080px;margin:auto}
+.walk section{margin:16px 0;padding:clamp(14px,3vw,24px)}
+.walk h2{font-size:1.1rem;font-weight:700}
+.walk :is(legend,h3){font-size:1rem;font-weight:650}
+.walk .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.walk .lineitem,.walk fieldset{border-top:1px solid var(--spm-border);padding:14px 0;break-inside:avoid}
+.walk form :is(input:not([type=checkbox]),select,textarea){width:100%}
+.walk :is(p,small){color:var(--spm-muted)}
+.walk .amounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:14px}
+.walk .amounts strong{display:block;font-size:1.1rem}
+.walk img{display:block;width:100%;max-width:210px;height:138px;object-fit:contain;background:var(--spm-page);border-radius:8px;margin-top:8px}
+.walk .signed{color:#326758;font-weight:600}
+.walk summary{font-weight:600}
+@media(max-width:640px){.walk .pair{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media print{.walk section{padding:8px;margin:6px 0}.walk img{height:100px}.walk .pair{grid-template-columns:1fr 1fr}.walk .lineitem{padding:6px 0}.walk .approval{break-inside:avoid}}
+</style>
+<div class="walk">
+<div class="d-flex flex-wrap justify-content-between gap-2 no-print mb-3">
+<a href="{% url 'tenancy-statement' lease.pk %}">← Tenant statement</a>
+{% if reports %}<button class="btn btn-light border" onclick="window.print()">Print {% if closing.closed_at %}certificate{% else %}inspection{% endif %}</button>{% endif %}
+</div>
+<div class="spm-eyebrow">{{ lease.unit }} · {{ lease.payment_reference }}</div>
+<h1 class="spm-page-title">{% if closing.closed_at %}Property clearance certificate #{{ closing.pk }}{% else %}Inspections and clearance{% endif %}</h1>
+<p>{{ lease.tenant }} · Landlord {{ lease.unit.property.landlord }} · {{ lease.get_status_display }}</p>
+{% if closing.closed_at %}
+<section class="spm-card approval"><h2>Unit released on {{ closing.closed_at|date:"j M Y" }}</h2>
+Security deposit settlement completed. This certificate covers the condition of the unit and the deposit only. See the separate tenant statement for rent, fees and unused rent credit.</section>
+{% endif %}
+<section class="spm-card">
+<h2>Security deposit · UGX</h2>
+<div class="amounts">
+<div>Required<strong>{{ lease.deposit_amount|floatformat:"2g" }}</strong></div>
+{% if closing %}
+<div>Held at inspection<strong>{{ closing.deposit_balance|floatformat:"2g" }}</strong></div>
+<div>Deductions<strong>{{ closing.deduction|floatformat:"2g" }}</strong></div>
+<div>{% if closing.settled_at %}Refund paid{% else %}Refund due{% endif %}<strong>{{ closing.refund|floatformat:"2g" }}</strong></div>
+{% else %}<div>Currently held<strong>{{ held|floatformat:"2g" }}</strong></div>{% endif %}
+</div>
+{% if closing.excess %}<p class="mt-2">UGX {{ closing.excess|floatformat:"2g" }} exceeds the deposit. Resolve separately. No additional charge has been posted.</p>{% endif %}
+{% if closing.settled_at %}<p class="signed mt-2">Settled {{ closing.settled_at|date:"j M Y H:i" }} {% if closing.refund_reference %}· {{ closing.refund_reference }}{% endif %}</p>{% endif %}
+</section>
+{% if notice %}
+<section class="spm-card"><h2>Notice to vacate · {{ notice.intended_date|date:"j M Y" }}</h2>
+<p>Recorded {{ notice.created_at|date:"j M Y" }} by {{ notice.recorded_by }} · {{ notice.note }}</p>
+{% if manager and not closing %}<form method="post" data-confirm="Withdraw this notice?">{% csrf_token %}<input type="hidden" name="notice" value="{{ notice.pk }}"><button class="btn btn-light border" name="action" value="withdraw">Withdraw notice</button></form>{% endif %}</section>
+{% elif lease.status == "ACTIVE" %}
+<section class="spm-card no-print"><details><summary>Give notice to vacate</summary>
+<p class="mt-2">Record the planned departure before the move-out inspection. Only a manager can withdraw this notice.</p>
+<form method="post">{% csrf_token %}<div class="pair"><label>Planned move-out date<input type="date" name="intended_date" required min="{{ today|date:'Y-m-d' }}"></label><label>Note (optional)<input name="note" maxlength="255"></label></div>
+<button name="action" value="notice" class="btn btn-primary mt-2">Submit notice</button></form></details></section>
+{% endif %}
+{% if rows %}
+<section class="spm-card"><h2>Condition comparison</h2>
+{% if not opening %}<p>No move-in record is available for comparison.</p>{% endif %}
+{% for area,pair in rows.items %}
+<div class="lineitem"><h3>{{ area }}</h3><div class="pair">
+{% if pair.IN %}{% include 'movein/item.html' with row=pair.IN label="Move-in" %}{% endif %}
+{% if pair.OUT %}{% include 'movein/item.html' with row=pair.OUT label="Move-out" %}{% endif %}
+</div></div>
+{% endfor %}
+</section>
+{% elif request.portal %}<p>Your inspection will appear here once recorded.</p>{% endif %}
+{% for report in reports %}
+<section class="spm-card approval">
+<h2>{{ report.get_stage_display }} report #{{ report.pk }} · {{ report.inspected_on|date:"j M Y" }}</h2>
+<p>Inspected by {{ report.inspector }} · Recorded {{ report.created_at|date:"j M Y H:i" }}</p>
+{% if report.notes %}<p>{{ report.notes }}</p>{% endif %}
+{% if not report.signed_at and lease.status != "ENDED" %}<div class="d-none d-print-block my-4">Tenant signature __________________________ Date ______________</div>{% endif %}
+{% if not report.approved_at and lease.status != "ENDED" %}<div class="d-none d-print-block my-4">Landlord or representative __________________________ Date ______________</div>{% endif %}
+{% if report.signed_at %}
+<div class="signed">Tenant · {{ report.tenant_name }} · {{ report.signed_at|date:"j M Y H:i" }}</div>
+{% if report.signed_copy %}<a href="{% url 'inspection-photo' report.signed_copy %}" target="_blank" rel="noopener">Signed paper copy</a> recorded by {{ report.signed_by }}{% else %}<small>Signed through the tenant portal</small>{% endif %}
+{% elif lease.status == "ENDED" %}<p>No signature recorded.</p>{% elif request.portal or manager %}
+<form method="post" enctype="multipart/form-data" class="my-3">{% csrf_token %}
+<input type="hidden" name="report" value="{{ report.pk }}">
+<label class="d-block">Tenant’s full name<input required name="tenant_name" maxlength="150"></label>
+{% if manager %}<label class="d-block">Signed paper report (photo)<input type="file" name="signed_copy" required accept="image/jpeg,image/png,image/webp"></label>{% endif %}
+<label class="d-block"><input type="checkbox" name="confirmed" required value="yes"> {% if request.portal %}I agree to this {{ report.get_stage_display|lower }} report and any deductions shown for it. My typed name is my signature.{% else %}I confirm the tenant signed this report and the attached copy is accurate.{% endif %}</label>
+<button name="action" value="sign" class="btn btn-primary mt-2">{% if manager %}Record signed copy{% else %}Sign report{% endif %}</button></form>
+{% else %}<p>Awaiting tenant signature.</p>{% endif %}
+{% if report.approved_at %}
+<div class="signed mt-2">Landlord representative · {{ report.representative }} · {{ report.approved_at|date:"j M Y H:i" }}</div><small>Approved by {{ report.approved_by }}</small>
+{% elif lease.status == "ENDED" %}<p>No approval recorded.</p>{% elif manager and report.signed_at %}
+<form method="post" class="my-3">{% csrf_token %}<input type="hidden" name="report" value="{{ report.pk }}">
+<label class="d-block">Landlord or authorised representative<input name="representative" maxlength="150" required></label>
+<label class="d-block"><input type="checkbox" name="confirmed" value="yes" required> I am authorised to sign and approve this report and any deductions shown for it.</label>
+<button name="action" value="approve" class="btn btn-primary mt-2">Sign and approve</button></form>
+{% else %}<p>Awaiting landlord approval.</p>{% endif %}
+{% if manager and not report.settled_at and lease.status != 'ENDED' %}
+{% if report.stage == "OUT" or not notice %}
+<form method="post" class="mt-3" data-confirm="Archive this version and require new signatures?">{% csrf_token %}<input type="hidden" name="report" value="{{ report.pk }}"><button class="btn btn-light border" name="action" value="revise">Archive for correction</button></form>
+{% endif %}{% endif %}
+</section>
+{% endfor %}
+{% if manager and closing.approved_at and not closing.closed_at %}
+<section class="spm-card no-print">
+{% if not closing.settled_at %}
+<h2>Record deposit settlement</h2><p>This records the transaction. It does not transfer funds. Check the deductions and pay the refund before confirming.</p>
+<form method="post" data-confirm="Post the approved deductions and refund to the deposit ledger?">{% csrf_token %}<input type="hidden" name="report" value="{{ closing.pk }}">
+{% if closing.refund %}<label class="d-block">Refund payment reference<input name="reference" maxlength="80" required></label>{% endif %}
+<label class="d-block"><input type="checkbox" required name="confirmed" value="yes"> I confirm the approved deductions and any refund paid.</label>
+<button class="btn btn-primary mt-2" name="action" value="settle">Record settlement</button></form>
+{% elif notice.intended_date <= today %}
+<h2>Final handover</h2><p>Check the rent statement and outstanding payments before releasing the unit.</p>
+<form method="post" data-confirm="End the tenancy today and mark this unit vacant?">{% csrf_token %}<input type="hidden" name="report" value="{{ closing.pk }}"><button name="action" value="close" class="btn btn-primary">End tenancy and issue certificate</button></form>
+{% else %}Release the unit on or after {{ notice.intended_date|date:"j M Y" }}.{% endif %}
+</section>
+{% endif %}
+{% if form %}
+<section class="spm-card no-print">
+<h2>{% if notice %}Move-out{% else %}Move-in{% endif %} checklist</h2>
+<p>Use JPEG, PNG or WebP photos up to 5 MB each. {% if notice %}Only enter the tenant’s share of damage costs. Leave normal wear at zero.{% endif %}</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<input type="hidden" name="stage" value="{{ stage }}"><input type="hidden" name="notice" value="{{ notice.pk }}">
+{{ form.non_field_errors }}{% include 'core/field.html' with f=form.inspected_on %}
+{% for area,fields in form.groups %}<fieldset class="mt-3"><legend>{{ area }}</legend>
+<div class="pair">{% for f in fields %}<div>{% include 'core/field.html' %}</div>{% endfor %}</div></fieldset>{% endfor %}
+{% include 'core/field.html' with f=form.notes %}
+<button class="btn btn-primary mt-3" name="action" value="inspect">Save inspection for signature</button></form>
+</section>
+{% endif %}
+{% if history %}<details class="no-print"><summary>Archived versions</summary>{% for item in history %}<div class="lineitem">#{{ item.pk }} · {{ item.get_stage_display }} · {{ item.inspected_on }} · {{ item.inspector }}
+{% for row in item.checklist %}<div>{{ row.area }} · {{ row.condition }} {{ row.detail }} · UGX {{ row.cost }}</div>{% endfor %}
+{% for picture in item.photo_links %}<a href="{% url 'inspection-photo' picture.pk %}">{{ picture.area }}</a> {% endfor %}</div>{% endfor %}</details>{% endif %}
+</div>
+{% endblock %}
