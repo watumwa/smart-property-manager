@@ -4,8 +4,9 @@
 <div data-entry-body class="mx-auto" style="max-width:780px">
 <div class="spm-eyebrow">Smart Property Manager</div>
 <h1 class="spm-page-title">{{ title }}</h1><p class="spm-subtitle mb-4">{{ subtitle }}</p>
-<form method="post" class="spm-card p-4" data-dirty {% if form.instance.pk and not form.user %}data-edit data-confirm="Save these changes?"{% endif %}>
+<form method="post" {% if categories %}enctype="multipart/form-data"{% endif %} class="spm-card p-4" data-dirty {% if form.instance.pk and not form.user %}data-edit data-confirm="Save these changes?"{% endif %}>
 {% csrf_token %}{% if form.errors %}<div role="alert" class="alert alert-danger">Please correct the highlighted fields. {{ form.non_field_errors }}</div>{% endif %}
 <div class="row g-3">{% for f in form %}<div class="{% if f.field.widget.input_type == 'password' or f.field.widget.attrs.rows %}col-12{% else %}col-md-6{% endif %}">{% include "core/field.html" %}</div>{% endfor %}</div>
+{% if categories %}{% include "properties/upload.html" %}{% endif %}
 <div class="border-top mt-4 pt-3 d-flex gap-2 justify-content-end">{% if cancel %}<a href="{{ cancel }}" class="btn btn-light border">Cancel</a>{% endif %}<button class="btn btn-primary px-4">{% if title|slice:":4" == "Add " %}{{ title }}{% else %}Save changes{% endif %}</button></div>
 </form></div>{% endblock %}

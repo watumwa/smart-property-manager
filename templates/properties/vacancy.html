@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Vacancy listing · {{ unit }}{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width:860px">
+<script>document.addEventListener("submit",event=>{if(event.target.target==="_blank")setTimeout(()=>{delete event.target.dataset.sent;event.target.removeAttribute("aria-busy")},1000)});</script>
+<a href="{% url 'portfolio-gallery' 'unit' unit.pk %}">Back to unit photos</a>
+<h1 class="spm-page-title my-3">{% if lines %}Review vacancy listing{% else %}Create vacancy listing{% endif %}</h1>
+<form method="post" class="spm-card p-3 p-md-4" {% if lines %}target="_blank"{% endif %}>
+{% csrf_token %}
+{% if lines %}
+  {% for line in lines %}{% if forloop.first %}<h2 class="h4">{{ line }}</h2>{% elif line %}<p>{{ line }}</p>{% endif %}{% endfor %}
+  {% for field in form %}{{ field.as_hidden }}{% endfor %}
+{% else %}
+  <h2 class="h5">{{ unit }} · UGX {{ unit.monthly_rent|floatformat:"-2g" }} per month</h2>
+  <p>Use contact details and a location you have permission to share. Internal notes and landlord details are excluded.</p>
+  {% for f in form %}{% if f.name != 'selected' %}<div class="mb-3">{% include 'core/field.html' %}</div>{% endif %}{% endfor %}
+  <h2 class="h6">Select up to six approved photos</h2>
+  {% if form.selected.errors %}<p role="alert">Check your selection. Only approved photos for this property and unit can be included.</p>{% endif %}
+{% endif %}
+<div class="row g-3">
+{% for photo in photos %}
+  <div class="col-6 col-md-4">
+  <label class="w-100">
+    <img style="width:100%;height:150px;object-fit:contain;background:#e3edf8;border-radius:12px" src="{% url 'portfolio-image' photo.pk 'thumb' %}" alt="{{ photo.get_category_display }}">
+    {% if not lines %}<input style="width:auto" type="checkbox" name="selected" value="{{ photo.pk }}"> {% if photo.unit_id %}Unit{% else %}Property{% endif %} · {{ photo.get_category_display }}{% endif %}
+  </label></div>
+{% empty %}<p>{% if lines %}Text-only listing{% else %}Approve photos in the property or unit gallery to include them here.{% endif %}</p>{% endfor %}
+</div>
+<div class="d-flex flex-wrap gap-2 mt-4">
+{% if lines %}
+  <button class="btn btn-primary" name="action" value="pdf">Download PDF with photos</button>
+  <a class="btn btn-outline-primary" rel="noopener noreferrer" href="https://wa.me/?text={{ share_text|urlencode:'' }}" target="_blank">Open WhatsApp draft</a>
+  <a class="btn btn-light border" href=".">Start again</a>
+  <small>WhatsApp opens a text draft. Attach the PDF manually to include photos. Review the recipient before sending.</small>
+{% else %}
+  <button class="btn btn-primary" name="action" value="preview">Preview listing</button>
+{% endif %}
+</div>
+</form>
+</div>
+{% endblock %}

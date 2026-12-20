@@ -1,0 +1,3 @@
+{% csrf_token %}
+<input type="hidden" name="photo" value="{{ photo.pk }}">
+<input type="hidden" name="version" value="{{ photo.updated_at.isoformat }}">

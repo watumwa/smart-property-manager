@@ -13,19 +13,34 @@
   </div>
 </div>
 
-<form class="filter-row mb-4"><input type="search" name="q" value="{{ q }}" placeholder="Property, owner, address or unit" aria-label="Search properties"><select name="state" aria-label="Occupancy"><option value="">All units</option>{% for key,title in states %}<option value="{{ key }}" {% if state == key %}selected{% endif %}>{{ title }}</option>{% endfor %}</select><button class="btn btn-primary">Search</button><a href="." class="btn btn-light border">Clear</a></form>
+<style>
+.portfolio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start;gap:20px}
+.portfolio-grid article{min-width:0;overflow-wrap:anywhere}
+.portfolio-cover{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:linear-gradient(125deg,#d8e9fa,#f0f6fe);height:192px;color:#416186;text-decoration:none}
+.portfolio-cover img{width:100%;height:192px;object-fit:cover}
+.portfolio-thumb{width:50px;height:44px;object-fit:cover;border-radius:9px;margin-right:6px}
+.portfolio-unit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #d6e3ef;padding:10px 0}
+.portfolio-unit a{font-weight:600}
+.portfolio-grid summary{cursor:pointer;font-weight:600;padding:12px 0}
+</style>
+<form class="filter-row mb-4">{% if grid %}<input type="hidden" name="view" value="grid">{% endif %}<input type="search" name="q" value="{{ q }}" placeholder="Property, owner, address or unit" aria-label="Search properties"><select name="state" aria-label="Occupancy"><option value="">All units</option>{% for key,title in states %}<option value="{{ key }}" {% if state == key %}selected{% endif %}>{{ title }}</option>{% endfor %}</select><button class="btn btn-primary">Search</button><a href="." class="btn btn-light border">Clear</a></form>
+<nav class="mb-3 d-flex gap-2" aria-label="Property layout">
+<a class="btn {% if grid %}btn-primary{% else %}btn-light border{% endif %}" href="{% querystring view='grid' %}">Grid</a>
+<a class="btn {% if not grid %}btn-primary{% else %}btn-light border{% endif %}" href="{% querystring view=None %}">List</a>
+</nav>
+{% if grid %}{% include "properties/cards.html" %}{% else %}
 {% for p in properties %}
 <section class="spm-card mb-4 overflow-hidden">
   <div class="p-3 p-lg-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
     <div class="d-flex align-items-center gap-3">
-      <span class="spm-stat-icon bg-primary-subtle text-primary" style="width:46px;height:46px"><i class="bi bi-buildings fs-5"></i></span>
+      {% if p.covers %}<img class="portfolio-thumb" loading="lazy" alt="{{ p.name }}" src="{% url 'portfolio-image' p.covers.0.pk 'thumb' %}">{% endif %}
       <div>
         <h2 class="h5 fw-bold mb-1">{{ p.name }} {% if p.status == "INACTIVE" %}· Inactive{% endif %}</h2>
         <div class="small text-secondary"><i class="bi bi-geo-alt me-1"></i>{{ p.address }}</div>
         <div class="small text-secondary mt-1">Landlord: {{ p.landlord }}</div>
       </div>
     </div>
-    <div class="text-secondary small"><i class="bi bi-door-closed me-1"></i>{{ p.units.count }} matching units{% if can_manage %}<div class="mt-2"><a class="btn btn-sm btn-light border" href="{% url 'property-edit' p.pk %}" data-entry>Edit property</a> {% if not p.units.count %}<a class="btn btn-sm btn-outline-danger" href="{% url 'property-delete' p.pk %}">Delete</a>{% endif %}</div>{% endif %}</div>
+    <div class="text-secondary small"><i class="bi bi-door-closed me-1"></i>{{ p.units.count }} matching units <a class="btn btn-sm btn-light border" href="{% url 'portfolio-gallery' 'property' p.pk %}">Property photos</a>{% if can_manage %}<div class="mt-2"><a class="btn btn-sm btn-light border" href="{% url 'property-edit' p.pk %}" data-entry>Edit property</a> {% if not p.units.count %}<a class="btn btn-sm btn-outline-danger" href="{% url 'property-delete' p.pk %}">Delete</a>{% endif %}</div>{% endif %}</div>
   </div>
   <div data-records class="table-responsive">
     <table class="table spm-table mb-0">
@@ -33,7 +48,7 @@
       <tbody>
         {% for u in p.units.all %}
         <tr>
-          <td class="fw-semibold">{{ u.unit_number }}</td>
+          <td class="fw-semibold">{% if u.covers %}<img class="portfolio-thumb" loading="lazy" alt="" src="{% url 'portfolio-image' u.covers.0.pk 'thumb' %}">{% endif %}{{ u.unit_number }}</td>
           <td>UGX {{ u.monthly_rent|floatformat:0 }}</td>
           <td>
             {% if u.reserved %}<span class="badge text-bg-info">Reserved</span>{% elif u.status == "OCCUPIED" %}<span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Occupied</span>
@@ -43,7 +58,7 @@
             {% else %}<span class="badge rounded-pill text-bg-secondary-subtle text-secondary-emphasis">{{ u.get_status_display }}</span>{% endif %}
           </td>
           <td class="small text-secondary">{{ u.notes|default:"—" }}</td>
-          <td>{% if can_manage %}<a class="btn btn-light border btn-sm" href="{% url 'unit-edit' u.pk %}" data-entry>Edit</a> {% if u.status != 'OCCUPIED' %}<a class="btn btn-sm text-danger" href="{% url 'unit-delete' u.pk %}">Delete</a>{% endif %}{% endif %}</td>
+          <td><a class="btn btn-sm btn-light border" href="{% url 'portfolio-gallery' 'unit' u.pk %}">Unit photos</a> {% if can_manage %}<a class="btn btn-light border btn-sm" href="{% url 'unit-edit' u.pk %}" data-entry>Edit</a> {% if u.status != 'OCCUPIED' %}<a class="btn btn-sm text-danger" href="{% url 'unit-delete' u.pk %}">Delete</a>{% endif %}{% endif %}</td>
         </tr>
         {% empty %}
         <tr><td colspan="5" class="text-center text-secondary py-4">No units have been registered for this property yet.</td></tr>
@@ -60,6 +75,7 @@
   {% if can_manage %}<a data-entry href="new/" class="btn btn-primary">Add your first property</a>{% endif %}
 </div>
 {% endfor %}
+{% endif %}
 {% include "core/pager.html" %}
 {% endblock %}
 

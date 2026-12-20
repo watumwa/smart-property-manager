@@ -1,0 +1,32 @@
+<p class="small text-secondary">Figures cover matching units. This month’s rent includes verified receipts allocated to rent, excluding fees and unused credit.</p>
+<div class="portfolio-grid">
+{% for p in properties %}
+<article class="spm-card overflow-hidden">
+  <a class="portfolio-cover" href="{% url 'portfolio-gallery' 'property' p.pk %}">
+    {% if p.covers %}<img loading="lazy" src="{% url 'portfolio-image' p.covers.0.pk 'thumb' %}" alt="{{ p.name }} gallery">
+    {% else %}<span class="text-center"><i class="bi bi-buildings fs-1 d-block"></i>Property photos</span>{% endif %}
+  </a>
+  <div class="p-3">
+    <h2 class="h5">{{ p.name }}{% if p.status == 'INACTIVE' %} · Inactive{% endif %}</h2>
+    <p class="small">{{ p.address }}<br>Landlord: {{ p.landlord }}</p>
+    <div class="d-flex gap-3 flex-wrap small mb-3">
+      <span>Occupied<strong class="d-block">{{ p.rate }}%</strong></span>
+      <span>Vacant<strong class="d-block">{{ p.vacant }}</strong></span>
+      <span>Rent this month<strong class="d-block">UGX {{ p.received|floatformat:"-2g" }}</strong></span>
+    </div>
+    <a class="btn btn-sm btn-light border" href="{% url 'portfolio-gallery' 'property' p.pk %}">Property photos</a>
+    {% if can_manage %}<a data-entry class="btn btn-sm btn-light border" href="{% url 'property-edit' p.pk %}">Edit property</a>{% endif %}
+    <details><summary>{{ p.units.count }} matching unit{{ p.units.count|pluralize }}</summary>
+      {% for u in p.units.all %}
+      <div class="portfolio-unit">
+        {% if u.covers %}<img class="portfolio-thumb" loading="lazy" alt="" src="{% url 'portfolio-image' u.covers.0.pk 'thumb' %}">{% endif %}
+        <div class="me-auto"><strong>{{ u.unit_number }}</strong> · {% if u.reserved %}Reserved{% else %}{{ u.get_status_display }}{% endif %}<br><small>UGX {{ u.monthly_rent|floatformat:"-2g" }}</small></div>
+        <a class="btn btn-sm btn-light border" href="{% url 'portfolio-gallery' 'unit' u.pk %}">Unit photos</a>
+        {% if can_manage %}<a data-entry href="{% url 'unit-edit' u.pk %}">Edit</a>{% endif %}
+      </div>
+      {% endfor %}
+    </details>
+  </div>
+</article>
+{% empty %}<p>No properties match these filters.</p>{% endfor %}
+</div>

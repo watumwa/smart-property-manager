@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ owner }} photos · Smart Property Manager{% endblock %}
+{% block content %}
+<style>
+.photo-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,295px),1fr));gap:18px;align-items:start}
+.photo-wall article{min-width:0;overflow:hidden}
+.photo-open{display:block;background:#e2ebf5;position:relative}
+.photo-open img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.photo-open .badge{position:absolute;left:12px;top:12px}
+.photo-wall summary{cursor:pointer;color:#2057a3;font-weight:600;padding:10px 0}
+.photo-wall form{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.photo-wall input,.photo-wall select{min-width:0;width:100%}
+#viewer{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;background:#081525;color:white;padding:12px;margin:0}
+#viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px}
+#viewer img{width:100%;height:100%;object-fit:contain;touch-action:pan-y pinch-zoom}
+#viewer button{border:1px solid #56708a;color:#fff;background:#192f47;border-radius:12px;padding:10px 16px}
+#viewer div:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+<div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
+  <div><a href="{% url 'property-list' %}">Properties and units</a>
+  <h1 class="spm-page-title mt-2">{{ owner }}</h1>
+  <p class="spm-subtitle">{{ kind|capfirst }} gallery · {{ photos|length }} photo{{ photos|length|pluralize }}</p></div>
+  {% if can_list %}<a class="btn btn-primary" href="{% url 'vacancy' owner.pk %}">Create vacancy listing</a>{% endif %}
+</div>
+{% if manager %}
+<details class="spm-card p-3 mb-3" {% if not photos %}open{% endif %}>
+  <summary class="fw-semibold">Upload photos</summary>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    {% include "properties/upload.html" %}
+    <button class="btn btn-primary mt-3" name="action" value="upload">Upload photos</button>
+  </form>
+</details>
+<p class="small">Only approve photos that are safe to share. Avoid people, personal belongings and documents. Approved property photos can appear on any vacant unit listing in this building.</p>
+{% endif %}
+<div class="photo-wall">
+{% for photo in photos %}
+<article class="spm-card">
+  <a class="photo-open" href="{% url 'portfolio-image' photo.pk 'full' %}" data-caption="{{ photo.get_category_display }}">
+    <img src="{% url 'portfolio-image' photo.pk 'thumb' %}" alt="{{ owner }} · {{ photo.get_category_display }} {{ forloop.counter }}" loading="lazy">
+    {% if photo.cover %}<span class="badge text-bg-primary">Cover</span>{% endif %}
+  </a>
+  <div class="p-3">
+    <h2 class="h5">{{ photo.get_category_display }}</h2>
+    <p class="small text-secondary">{{ photo.uploaded_by }} · {{ photo.created_at|date:"j M Y, H:i" }}</p>
+    <span class="badge {% if photo.approved %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if photo.approved %}Approved for listings{% else %}Private{% endif %}</span>
+    {% if manager %}
+    <details>
+      <summary>Manage photo</summary>
+      <form method="post">{% include 'properties/photo_id.html' %}
+        {% if not photo.cover %}<button name="action" value="cover" class="btn btn-sm btn-light border">Set cover</button>{% endif %}
+        {% if photo.approved %}<button name="action" value="private" class="btn btn-sm btn-light border">Remove from listings</button>
+        {% else %}<button name="action" value="approve" class="btn btn-sm btn-outline-primary">Approve for listings</button>{% endif %}
+      </form>
+      <form method="post">{% include 'properties/photo_id.html' %}
+        <select name="category" aria-label="Photo category" class="form-select">{% for key,label in categories %}<option value="{{ key }}" {% if key == photo.category %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button name="action" value="category" class="btn btn-sm btn-light border">Save category</button>
+      </form>
+      <form method="post" enctype="multipart/form-data">{% include 'properties/photo_id.html' %}
+        <input type="file" class="form-control" aria-label="Replacement photo" name="pictures" accept="image/jpeg,image/png,image/webp" required>
+        <button name="action" value="replace" class="btn btn-sm btn-light border">Replace as private</button>
+      </form>
+      <form method="post">{% include 'properties/photo_id.html' %}
+        <label class="small"><input type="checkbox" style="width:auto" name="confirm" value="yes" required> Permanently delete this photo</label>
+        <button class="btn btn-sm btn-outline-danger" name="action" value="delete">Delete</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+</article>
+{% empty %}<p class="text-secondary">No photos in this gallery yet.</p>{% endfor %}
+</div>
+<dialog id="viewer" aria-label="Photo viewer">
+  <div><span id="caption"></span><button type="button" id="close-viewer">Close</button></div>
+  <img alt="" id="full-photo">
+  <div><button type="button" id="prev-photo">Previous</button><button type="button" id="next-photo">Next</button></div>
+</dialog>
+<script>
+(()=>{
+ const links = [...document.querySelectorAll('.photo-open')], dialog = document.querySelector('#viewer');
+ if (!dialog.showModal) return;
+ const photo = dialog.querySelector('img'), caption = dialog.querySelector('#caption');
+ let index=0, start;
+ function show(n){
+   index=(n+links.length)%links.length;
+   photo.src=links[index].href;
+   photo.alt=links[index].querySelector('img').alt;
+   caption.textContent=links[index].dataset.caption+' · '+(index+1)+' / '+links.length;
+ }
+ links.forEach((link,n)=>link.addEventListener('click',e=>{
+   if(e.ctrlKey||e.metaKey)return;
+   e.preventDefault();show(n);dialog.showModal();
+ }));
+ dialog.querySelector('#close-viewer').onclick=()=>dialog.close();
+ dialog.querySelector('#prev-photo').onclick=()=>show(index-1);
+ dialog.querySelector('#next-photo').onclick=()=>show(index+1);
+ if(links.length<2)dialog.lastElementChild.hidden=true;
+ dialog.addEventListener('keydown',e=>{
+   if(e.key==='ArrowLeft')show(index-1);
+   if(e.key==='ArrowRight')show(index+1);
+ });
+ photo.ontouchstart=e=>{start=e.touches.length===1?e.touches[0].clientX:null};
+ photo.ontouchend=e=>{
+   if(start==null)return;
+   const delta=e.changedTouches[0].clientX-start;
+   if(Math.abs(delta)>50)show(index+(delta<0?1:-1));
+   start=null;
+ };
+})();
+</script>
+{% endblock %}

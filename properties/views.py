@@ -12,7 +12,8 @@ from tenants.models import Tenant, Tenancy
 from tenants.workflow import audit
 
 from .forms import PropertyForm, UnitForm
-from .models import Property, Unit
+from .models import Property, Unit, PortfolioPhoto
+from .gallery import uploads, add_photos
 
 
 @login_required
@@ -35,12 +36,35 @@ def property_list(request):
             units = units.filter(reserved=False)
     if state:
         properties = properties.filter(pk__in=units.values("property_id"))
-    properties = properties.prefetch_related(Prefetch("units",queryset=units)).order_by("name","pk")
+    covers = PortfolioPhoto.objects.filter(cover=True).only("id", "building_id", "unit_id")
+    units = units.prefetch_related(Prefetch("photos", queryset=covers, to_attr="covers"))
+    properties = properties.prefetch_related(
+        Prefetch("units", queryset=units),
+        Prefetch("photos", queryset=covers, to_attr="covers"),
+    ).order_by("name", "pk")
     page = Paginator(properties,10).get_page(request.GET.get("page"))
+    grid = request.GET.get("view") == "grid"
+    if grid:
+        from django.db.models import Sum
+        from django.utils import timezone
+        from payments.models import PaymentAllocation
+
+        today = timezone.localdate()
+        unit_ids = [unit.pk for site in page for unit in site.units.all()]
+        income = dict(PaymentAllocation.objects.filter(
+            rent_charge__tenancy__unit_id__in=unit_ids, payment__status="VERIFIED",
+            payment__payment_date__date__range=(today.replace(day=1), today),
+        ).values_list("rent_charge__tenancy__unit_id").annotate(amount=Sum("allocated_amount")))
+        for site in page:
+            matching = list(site.units.all())
+            occupied = sum(unit.status == "OCCUPIED" for unit in matching)
+            site.rate = round(100 * occupied / len(matching)) if matching else 0
+            site.vacant = sum(unit.status == "VACANT" and not unit.reserved for unit in matching)
+            site.received = sum(income.get(unit.pk, 0) for unit in matching)
     return render(
         request,
         "properties/list.html",
-        dict(properties=page, page=page, state=state, states=[*Unit.STATUS, ("RESERVED","Reserved")], can_manage=is_manager(request.user), q=q),
+        dict(grid=grid, properties=page, page=page, state=state, states=[*Unit.STATUS, ("RESERVED","Reserved")], can_manage=is_manager(request.user), q=q),
     )
 
 
@@ -79,6 +103,13 @@ def editor(request, kind, pk=None):
         and (item.units.exists() or item.commission_terms.exists())
     ):
         form.fields["landlord"].disabled = True
+    gallery_enabled = kind in ("unit", "property")
+    batch = []
+    if gallery_enabled and form.is_valid():
+        try:
+            batch = uploads(request)
+        except ValueError as exc:
+            form.add_error(None, str(exc))
     if form.is_valid():
         if (
             kind == "property"
@@ -93,6 +124,7 @@ def editor(request, kind, pk=None):
             try:
                 with transaction.atomic():
                     obj = form.save()
+                    add_photos(obj, batch, request.user)
                     audit(
                         request.user,
                         obj,
@@ -110,6 +142,7 @@ def editor(request, kind, pk=None):
             title=("Edit " if pk else "Add ") + kind,
             form=form,
             cancel=back,
+            categories=PortfolioPhoto.CATEGORIES if gallery_enabled else None,
             subtitle=str(item) if pk else "Fields marked * are required.",
         ),
     )
@@ -128,6 +161,9 @@ def remove(request, kind, pk):
         for r in model._meta.related_objects
         if r.one_to_many
     )
+    if kind in ("property", "unit") and item.photos.exists():
+        messages.warning(request, "Remove the gallery photos before deleting this record.")
+        return redirect("portfolio-gallery", kind=kind, pk=pk)
     if linked or (kind == "unit" and item.status == "OCCUPIED"):
         messages.warning(
             request,

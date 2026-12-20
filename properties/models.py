@@ -58,3 +58,35 @@ class Unit(TimeStampedModel):
 
     def __str__(self):
         return f"{self.property.name} / {self.unit_number}"
+
+
+class PortfolioPhoto(TimeStampedModel):
+    CATEGORIES = [
+        ("general", "General"), ("exterior", "Exterior"), ("parking", "Parking"),
+        ("grounds", "Compound and gardens"), ("access", "Entrance and security"),
+        ("amenities", "Shared amenities"), ("living", "Living room"),
+        ("bedroom", "Bedroom"), ("kitchen", "Kitchen"), ("bath", "Bathroom"),
+        ("balcony", "Balcony"), ("finishes", "Interior finishes"),
+    ]
+    building = models.ForeignKey(Property, null=True, on_delete=models.CASCADE, related_name="photos")
+    unit = models.ForeignKey(Unit, null=True, on_delete=models.CASCADE, related_name="photos")
+    uploaded_by = models.ForeignKey("auth.User", on_delete=models.PROTECT)
+    category = models.CharField(max_length=16, choices=CATEGORIES, default="general")
+    cover = models.BooleanField(default=False)
+    approved = models.BooleanField(default=False)
+    jpeg = models.BinaryField()
+    thumbnail = models.BinaryField()
+
+    class Meta:
+        ordering = ["-cover", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(building__isnull=False, unit__isnull=True) |
+                           models.Q(building__isnull=True, unit__isnull=False)),
+                name="photo_single_owner",
+            ),
+            models.UniqueConstraint(fields=["building"], condition=models.Q(cover=True),
+                                    name="property_single_cover"),
+            models.UniqueConstraint(fields=["unit"], condition=models.Q(cover=True),
+                                    name="unit_single_cover"),
+        ]

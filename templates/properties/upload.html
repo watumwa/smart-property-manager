@@ -1,0 +1,9 @@
+<fieldset class="mt-3 pt-3 border-top">
+  <legend class="h6">Add private photos</legend>
+  <p class="small text-secondary">Up to 8 per upload. JPEG, PNG or WebP, up to 5 MB and 24 megapixels each. The first photo becomes the cover if none exists.</p>
+  <div class="row g-3">
+    <label class="col-12">Photo category<select name="category" class="form-select">{% for key,label in categories %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+    <label class="col-12">Choose photos<input class="form-control" name="pictures" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+    <label class="col-12">Take a photo on mobile<input class="form-control" name="camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
+  </div>
+</fieldset>
