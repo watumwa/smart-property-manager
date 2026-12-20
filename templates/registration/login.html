@@ -111,7 +111,7 @@ footer{margin-top:clamp(26px,5vh,48px);font-size:12px;letter-spacing:.04em;color
     <path fill="#c5f6ff" d="m80 68 6-3v11l-6 3Zm10-5 5-2v11l-5 2Z"/>
   </svg>
 </div>
-<h1>Welcome back</h1>
+<h1>Sign In</h1>
 <p class="subtitle">Smart Property Manager</p>
 {% if request.GET.expired %}<p class="notice" role="status">Your session ended. Sign in again and check your records before retrying.</p>{% endif %}
 {% if form.non_field_errors %}<div class="error" role="alert">{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>{% endif %}
