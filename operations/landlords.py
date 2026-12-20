@@ -207,9 +207,13 @@ def owners(request, pk=None):
     if pk is None:
         if request.method != "GET":
             raise PermissionDenied
-        return render(
-            request, "operations/owners.html", {"accounts": accounts(sites).values()}
-        )
+        from django.db.models import Q
+        q = request.GET.get("q","").strip()
+        if q:
+            sites = sites.filter(Q(name__icontains=q) | Q(landlord__full_name__icontains=q))
+        page = Paginator(sites, 20).get_page(request.GET.get("page"))
+        return render(request, "operations/owners.html",
+                      dict(accounts=accounts(page.object_list).values(), page=page, q=q))
     site = get_object_or_404(sites, pk=pk)
     action = request.POST.get("action")
     forms_by_action = {

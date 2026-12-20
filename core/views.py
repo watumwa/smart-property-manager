@@ -11,8 +11,7 @@ from django.views.decorators.cache import never_cache
 from core.access import visible_properties
 from payments.models import Payment
 from properties.models import Unit
-from rent.periods import period
-from rent.services import next_month_date
+from .projections import schedule
 from tenants.models import Tenancy, Tenant
 
 from .access import is_manager
@@ -22,39 +21,11 @@ from .reports import build
 def upcoming_bills(properties, today):
     """Show posted principal and projected periods separately, including month ends."""
     end = today + timedelta(days=7)
-    rows = []
-    leases = (
-        Tenancy.objects.filter(
-            unit__property__in=properties,
-            status="ACTIVE",
-            start_date__isnull=False,
-            start_date__lte=end,
-        )
-        .select_related("tenant", "unit__property")
-        .prefetch_related("rent_charges__allocations")
-    )
-    for lease in leases:
-        bills = {b.billing_month: b for b in lease.rent_charges.all()}
-        for bill in bills.values():
-            if today < bill.due_date <= end:
-                remaining = bill.amount - sum(
-                    a.allocated_amount for a in bill.allocations.all()
-                )
-                if remaining > 0:
-                    rows.append((bill.due_date, lease, remaining, "Billed"))
-        month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
-        while month <= end:
-            if (
-                month not in bills
-                and month >= lease.start_date.replace(day=1)
-                and (not lease.recovery_from or month >= lease.recovery_from)
-            ):
-                values = period(lease, month)
-                if values and today < values["due_date"] <= end:
-                    rows.append(
-                        (values["due_date"], lease, values["amount"], "Forecast")
-                    )
-            month = next_month_date(month, 1)
+    rows = [
+        (due, lease, amount - funded, kind)
+        for due, lease, amount, funded, kind in schedule(properties, today, end)
+        if amount > funded
+    ]
     return sorted(rows, key=lambda row: row[0])
 
 
@@ -161,7 +132,8 @@ def dashboard(request):
         "billed": billed,
         "covered": covered,
         "rate": round(100 * covered / billed, 1) if billed else None,
-        "received": receipts[-1],
+        "received": receipts[5],
+        "refunded": receipts[6],
         "rent_received": receipts[2],
         "fees_received": receipts[3],
         "credit": receipts[4],

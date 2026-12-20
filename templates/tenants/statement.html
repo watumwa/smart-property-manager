@@ -23,7 +23,7 @@
 
 <section class="spm-card overflow-hidden mb-4">
   <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Rent and penalties</h2><p class="small text-secondary mb-0">Each charge keeps the billing and penalty terms that applied when it was created.</p></div>
-  <div class="table-responsive">
+  <div data-records class="table-responsive">
     <table class="table spm-table mb-0">
       <thead><tr><th>Rental period</th><th>Due / grace</th><th>Rent</th><th>Rent paid</th><th>Late fees</th><th>Total balance</th><th>Status</th></tr></thead>
       <tbody>
@@ -59,7 +59,7 @@
 <p class="small text-secondary mt-3 mb-1">Selected payments · {{ start|date:"d M Y"|default:"All dates" }} to {{ end|date:"d M Y"|default:"Present" }}</p>
 <div class="d-flex flex-wrap gap-3"><strong>Verified: UGX {{ filtered_verified|floatformat:"2g" }}</strong><span>Pending: UGX {{ filtered_pending|floatformat:"2g" }}</span></div>
 </div>
-  <div class="table-responsive">
+  <div data-records class="table-responsive">
     <table class="table spm-table mb-0">
       <thead><tr><th>Date</th><th>Reference</th><th>Method</th><th>Amount</th><th>Allocated</th><th>Credit</th><th>Status</th><th></th></tr></thead>
       <tbody>

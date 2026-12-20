@@ -1,7 +1,7 @@
 from collections import defaultdict
 from decimal import Decimal
 from io import BytesIO
-from xml.sax.saxutils import escape
+from types import SimpleNamespace
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, Http404
@@ -25,7 +25,9 @@ def directory(request):
     qs = Tenant.objects.filter(tenancies__in=agreements(request)).distinct()
     q = request.GET.get("q", "").strip()
     if q:
-        qs = qs.filter(full_name__icontains=q)
+        from django.db.models import Q
+        qs = qs.filter(Q(full_name__icontains=q) | Q(phone__icontains=q) |
+            Q(tenancies__in=agreements(request), tenancies__payment_reference__icontains=q))
     from django.core.paginator import Paginator
     return render(request, "tenants/financial_directory.html", {"page": Paginator(qs.order_by("full_name", "pk"), 25).get_page(request.GET.get("page")), "q": q})
 
@@ -124,16 +126,17 @@ def download(ctx, export):
         wb.save(stream)
         mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     else:
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, LongTable, TableStyle
-        from reportlab.lib.styles import getSampleStyleSheet
-        from reportlab.lib import colors
-        from reportlab.lib.pagesizes import A4
-        styles = getSampleStyleSheet()
-        doc = SimpleDocTemplate(stream, pagesize=A4, leftMargin=32, rightMargin=32)
-        data = [[Paragraph(escape(str(v)), styles["BodyText"]) if i==1 else (f"{v:,.2f}" if isinstance(v,Decimal) else str(v)) for i,v in enumerate(row)] for row in rows]
-        table = LongTable(data, repeatRows=1, colWidths=[72,190,85,85,85])
-        table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#e2eae7")),("VALIGN",(0,0),(-1,-1),"TOP"),("FONTSIZE",(0,0),(-1,-1),8),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f4f6f5")]),("ALIGN",(2,1),(-1,-1),"RIGHT")]))
-        doc.build([Paragraph("Tenant financial statement",styles["Title"]),Paragraph(escape(ctx["tenant"].full_name),styles["Heading2"]),Paragraph("Current net ledger across accessible agreements. Excludes reversed payments and inactive penalties; not a historical audit ledger.",styles["BodyText"]),Spacer(1,12),table,Spacer(1,12),Paragraph(f"Net balance: UGX {ctx['balance']:,.2f}",styles["Heading2"])])
+        from core.exports import pdf
+
+        report = SimpleNamespace(
+            title="Tenant financial statement",
+            note="Current ledger across accessible agreements. Excludes reversed payments and inactive penalties.",
+            columns=rows[0],
+            rows=rows[1:],
+            footer=["Net balance", "", "", "", ctx["balance"]],
+        )
+        caption = f"{ctx['tenant'].full_name}   /   Net balance UGX {ctx['balance']:,.2f}"
+        pdf(stream, report, lambda _: caption, timezone.localtime().strftime("%d %b %Y %H:%M %Z"))
         mime = "application/pdf"
     response = HttpResponse(stream.getvalue(), content_type=mime)
     response["Content-Disposition"] = f'attachment; filename="tenant-financial-{ctx["tenant"].pk}.{export}"'

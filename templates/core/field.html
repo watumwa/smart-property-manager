@@ -1,2 +1,10 @@
-<label class="fw-semibold small mb-1" for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span class="text-danger">*</span>{% endif %}</label>
-{{ f }}{% if f.help_text %}<div class="form-text" id="{{ f.id_for_label }}_helptext">{{ f.help_text }}</div>{% endif %}{{ f.errors }}
+{% if f.is_hidden %}{{ f }}{% else %}
+{% if f.field.widget.input_type == "checkbox" and not f.field.widget.allow_multiple_selected %}
+<label class="d-flex align-items-center gap-2 py-2" for="{{ f.id_for_label }}">{{ f }} {{ f.label }}</label>
+{% else %}
+<label class="fw-semibold small mb-1" for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+{{ f }}
+{% endif %}
+{% if f.help_text %}<div class="form-text" id="{{ f.id_for_label }}_helptext">{{ f.help_text }}</div>{% endif %}
+{% if f.errors %}<div role="alert">{{ f.errors }}</div>{% endif %}
+{% endif %}

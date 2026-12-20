@@ -104,7 +104,7 @@ class ReportTests(TestCase):
                 amount=amount,
             )
         for key in ["daily", "monthly", "methods"]:
-            self.assertEqual(self.report(key).footer[1:], [1, 500000, 0, 50000, 550000])
+            self.assertEqual(self.report(key).footer[1:], [1, 500000, 0, 50000, 550000, 0])
         self.assertEqual(
             self.report("statement").footer[2:],
             [500000, 0, 50000, 12000, 488000, 70000],
@@ -115,6 +115,7 @@ class ReportTests(TestCase):
             self.report("portfolio").footer[1:], [500000, 500000, 0, 550000, 0]
         )
         self.assertEqual(self.client.get("/").context["rate"], 100)
+        self.assertEqual(self.client.get("/").context["received"], 550200)
 
     def test_dates_and_access(self):
         self.assertEqual(self.response("rent", end="2001-01-01").status_code, 400)

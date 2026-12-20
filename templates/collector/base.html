@@ -81,6 +81,7 @@ footer{position:fixed;bottom:0;left:0;right:0;z-index:5;padding-bottom:env(safe-
 <header><div class="bar">
 <span class="avatar" aria-hidden="true">{{ request.user.get_full_name|default:request.user.username|first|upper }}</span>
 <div><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Cash collector</small></div>
+<a href="{% url 'inbox' %}" aria-label="Notifications, {{ unread }} open" style="display:flex;align-items:center;gap:3px;padding:10px 0"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3Zm5 10a2 2 0 0 0 4 0"/></svg>{{ unread|default:0 }}</a>
 <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>Sign out</button></form>
 </div></header>
 <main>
@@ -103,7 +104,7 @@ function showTab() {
     : location.hash === '#receipts' || document.getElementById('receipt-document')
       ? 1
       : 0;
-  tabs[index].setAttribute('aria-current', 'page');
+  if (!document.getElementById('alerts')) tabs[index].setAttribute('aria-current', 'page');
 }
 showTab();
 addEventListener('hashchange', showTab);

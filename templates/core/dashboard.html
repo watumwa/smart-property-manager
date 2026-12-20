@@ -4,7 +4,7 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
   <div>
-    <div class="spm-eyebrow">Overview</div>
+    <div class="spm-eyebrow">{% if request.user.is_superuser %}Administrator{% elif manager %}Property manager{% else %}Property staff{% endif %} · Overview</div>
     <h1 class="spm-page-title">Rental overview</h1>
     <p class="spm-subtitle">{{ month|date:"F Y" }} through {{ month|date:"d M" }} · All amounts in UGX</p>
   </div>
@@ -14,6 +14,13 @@
   </div>
 </div>
 
+<section class="focus-strip mb-3">
+  <a href="/inbox/"><strong>{{ unread|default:0 }}</strong> Open alerts</a>
+  <a href="/insights/?report=ending"><strong>{{ expiring|length }}</strong> Expiring within 30 days</a>
+  {% if manager %}<a href="/insights/?report=profit">Property profitability →</a>
+  {% else %}<a href="/insights/?report=reliability">Tenant payment history →</a>{% endif %}
+  {% if request.user.is_superuser %}<a href="/admin/auth/user/">User accounts →</a>{% endif %}
+</section>
 <nav class="dashboard-quick mb-3" aria-label="Quick actions">
 <a class="spm-card" href="/collections/"><i class="bi bi-wallet2"></i>Collections</a>
 <a class="spm-card" href="/calendar/"><i class="bi bi-calendar3"></i>Rent calendar</a>
@@ -21,7 +28,7 @@
 <a class="spm-card" href="/reports/"><i class="bi bi-bar-chart-line"></i>Reports</a>
 </nav>
 <section class="portal-summary mb-3">
-  <div><div>Verified payments this month</div><strong class="fs-2">{{ received|report_value }}</strong><div class="small">Rent {{ rent_received|report_value }} · Fees {{ fees_received|report_value }} · Credit {{ credit|report_value }}</div></div>
+  <div><div>Verified payments this month</div><strong class="fs-2">{{ received|report_value }}</strong><div class="small">Rent {{ rent_received|report_value }} · Fees {{ fees_received|report_value }} · Credit {{ credit|report_value }} · Refunded {{ refunded|report_value }}</div></div>
   <div style="min-width:min(290px,100%)">Rent paid against this month’s bills
   <div class="fs-3 fw-bold">{% if rate != None %}{{ rate }}%{% else %}No bills due{% endif %}</div>
   <div class="progress my-2" style="height:7px"><div class="progress-bar" style="background:#527e73;width:{{ rate|default:0 }}%"></div></div>

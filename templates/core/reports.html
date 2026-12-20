@@ -4,7 +4,8 @@
 {% block content %}
 <div class="spm-eyebrow">Portfolio / UGX</div>
 <h1 class="spm-page-title mb-3">Financial reports</h1><a class="btn btn-light border mb-3" href="{% url 'tenant-financial-directory' %}"><i class="bi bi-person-lines-fill me-2"></i>Tenant financial statements</a>
-<form class="spm-card p-3 mb-4" method="get">
+<a class="btn btn-primary mb-3 no-print" href="/insights/">Portfolio insights</a>
+<form class="spm-card p-3 mb-4 no-print" method="get">
 <div class="row g-2 align-items-end">
 {% for f in form %}<div class="{% if f.name == 'report' %}col-lg-3{% else %}col-lg-2{% endif %} col-sm-6">{% include "core/field.html" %}</div>{% endfor %}
 <div class="col-lg-1"><button class="btn btn-primary w-100 px-1">Apply</button></div></div>
@@ -20,7 +21,7 @@
 <a class="btn btn-light btn-sm" href="{% querystring export='xlsx' page=None %}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
 <a class="btn btn-outline-secondary btn-sm" href="{% querystring export='workbook' page=None %}">All reports · Excel</a></div></div></div>
 <p class="small text-secondary mx-3 mt-3">{{ report.note }}</p>
-<div class="table-responsive"><table class="table spm-table mb-0" style="font-variant-numeric:tabular-nums">
+<div class="table-responsive" data-records><table class="table spm-table mb-0" style="font-variant-numeric:tabular-nums">
 <thead><tr>{% for label in report.columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in page %}<tr>{% for v in row %}<td {% if v|number %}class="text-end text-nowrap"{% endif %}>{{ v|report_value }}</td>{% endfor %}</tr>
 {% empty %}<tr><td class="text-center p-5" colspan="{{ report.columns|length }}">No records match these filters.</td></tr>{% endfor %}</tbody>

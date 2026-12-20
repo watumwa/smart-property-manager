@@ -11,7 +11,7 @@
  <a class="nav-link {% if kind == 'utilities' %}active{% endif %}" href="/operations/utilities/">Utilities</a>
  <a class="nav-link {% if kind == 'maintenance' %}active{% endif %}" href="/operations/maintenance/">Maintenance</a>
 </nav>
-<form class="d-flex gap-2 flex-wrap mb-3">
+<form class="filter-row mb-3">
  <input class="form-control flex-fill w-auto" aria-label="Search register" name="q" placeholder="Search by #ID, property or details" value="{{ q }}">
  <select class="form-select w-auto" name="state" aria-label="Status"><option value="">All statuses</option>{% for key,name in states %}<option value="{{ key }}" {% if key == state %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
  <button class="btn btn-light border">Filter</button>{% if q or state %}<a class="btn btn-link" href="?">Clear</a>{% endif %}

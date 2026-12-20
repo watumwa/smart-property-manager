@@ -42,7 +42,7 @@
   {% empty %}<p class="entry">No collections recorded on this date.</p>{% endfor %}
 </section>
 <section class="panel" id="history">
-  <h2>Handover history</h2>
+  <h2>Handover history</h2>{% if request.GET.handover %}<a href="{% url 'cash-custody' %}#history">View all handovers</a>{% endif %}
   {% for h in history %}
   <article class="entry">
     <div class="line"><strong>#{{ h.pk }} · {{ h.created_at|date:"d M Y, H:i" }}</strong>

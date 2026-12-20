@@ -1,0 +1,8 @@
+<nav class="list-pager no-print" aria-label="Results pages">
+  <span>{{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}</span>
+  {% if page.has_other_pages %}
+  {% if page.has_previous %}<a href="{% querystring page=1 %}">First</a><a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+  <strong>{{ page.number }} / {{ page.paginator.num_pages }}</strong>
+  {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a><a href="{% querystring page=page.paginator.num_pages %}">Last</a>{% endif %}
+  {% endif %}
+</nav>

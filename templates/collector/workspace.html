@@ -28,13 +28,19 @@
 {% include 'collector/queue.html' %}
 <section class="panel" id="receipts">
   <h2>My recent receipts</h2>
+  <form method="get" action="#receipts" class="line">
+    <input name="q" type="search" placeholder="Name, unit or receipt" aria-label="Find my receipts" value="{{ q }}">
+    <select name="state" aria-label="Receipt status"><option value="">All statuses</option>{% for key,label in states %}<option value="{{ key }}" {% if state == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button type="submit">Search</button><a href="{{ workspace }}#receipts">Reset</a>
+  </form>
   {% for p in recent %}
   <div class="line entry">
     <span><strong>{{ p.tenancy.tenant.full_name }}</strong><small>Unit {{ p.tenancy.unit.unit_number }} · {{ p.created_at|date:"d M, H:i" }}</small><small>{{ p.display_reference }}</small></span>
     <span><strong>UGX {{ p.amount|floatformat:"-2g" }}</strong><br>
     {% if p.status == "VERIFIED" %}<a class="tag ok" href="{% url 'payment-receipt' p.pk %}">View receipt ›</a>{% else %}<span class="tag">{{ p.get_status_display }}</span>{% endif %}</span>
   </div>
-  {% empty %}<p class="hint">Your recorded payments will appear here.</p>{% endfor %}
+  {% empty %}<p class="hint">No matching receipts.</p>{% endfor %}
+  {% if recent.has_other_pages %}<nav class="line">{% if recent.has_previous %}<a href="{% querystring page=recent.previous_page_number %}#receipts">Previous</a>{% endif %} {{ recent.number }} / {{ recent.paginator.num_pages }} {% if recent.has_next %}<a href="{% querystring page=recent.next_page_number %}#receipts">Next</a>{% endif %}</nav>{% endif %}
 </section>
 <script>
 (() => {

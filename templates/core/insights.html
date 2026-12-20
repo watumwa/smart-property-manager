@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load rental %}
+{% block title %}Portfolio insights · Smart Property Manager{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div><div class="spm-eyebrow">Analysis · UGX</div><h1 class="spm-page-title">Portfolio insights</h1></div>
+  <a href="{% url 'reports' %}" class="btn btn-light border no-print">Financial reports</a>
+</div>
+<nav class="analysis-links no-print" aria-label="Analysis">
+{% for key,label in form.fields.report.choices %}
+<a href="{% querystring report=key page=None capital=None %}" {% if report.key == key %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+</nav>
+<details class="spm-card p-3 mb-3 no-print" {% if form.errors or report.key == 'investment' %}open{% endif %}>
+<summary class="fw-bold">Filters{% if report.key == 'investment' %} and invested capital{% endif %}</summary>
+<form class="mt-3" id="scope">
+  {{ form.non_field_errors }}{{ form.report.errors }}
+  <div class="row g-2 align-items-end">
+  {% for f in form %}
+    {% if f.name == 'report' %}{{ f.as_hidden }}
+    {% elif f.name != 'capital' or form.report.value == 'investment' %}
+      <div class="col-sm-6 col-xl">{% include "core/field.html" %}</div>
+    {% endif %}
+  {% endfor %}
+  <div class="col-xl-auto"><button class="btn btn-primary w-100">Apply</button></div>
+  </div>
+  <div class="small text-secondary mt-2">
+  {% if report.key == "investment" %}Select one landlord or property to estimate the return on its capital. This input is for this analysis only.{% endif %}
+  Dates apply to historical analyses. Vacancy, expiring leases and forecasts use today's records. <a href="?report={{ form.report.value|urlencode }}">Reset filters</a></div>
+</form></details>
+{% if report %}
+<section class="spm-card p-3 p-md-4 mb-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div><h2 class="h4 fw-bold mb-1">{{ report.title }}</h2><div class="small text-secondary">{{ scope }} · {{ period }}</div></div>
+    <div class="d-flex gap-2 flex-wrap no-print">
+      <a class="btn btn-light border btn-sm" href="{% querystring export='pdf' page=None %}">PDF</a>
+      <a class="btn btn-light border btn-sm" href="{% querystring export='xlsx' page=None %}">Excel</a>
+      <a class="btn btn-primary btn-sm" href="{% querystring export='workbook' page=None %}">Insights workbook</a>
+    </div>
+  </div>
+  <p class="small text-secondary mt-3">{{ report.note }}</p>
+  {% if bars %}
+  <div class="bar-legend">{% for metric in legend %}<span>{{ metric }}</span>{% endfor %}</div>
+  {% for name,series in bars %}
+  <div class="bar-row"><strong>{{ name }}</strong><div>{% for label,value,width in series %}
+    <div class="bar-item" title="{{ label }} · {{ value|report_value }}">
+      <span class="visually-hidden">{{ label }}</span>
+      <div><i style="width:{{ width|stringformat:'.1f' }}%" {% if value < 0 %}class="loss"{% endif %}></i></div>
+      <span>{{ value|report_value }}</span>
+    </div>
+  {% endfor %}</div></div>
+  {% endfor %}
+  {% if page|length > 8 %}<small>Chart shows the first eight rows on this page.</small>{% endif %}
+  {% else %}<p class="mb-0">No matching records. Try another property or period.</p>{% endif %}
+</section>
+{% if report.rows %}
+<section class="spm-card overflow-hidden">
+  <div class="table-responsive" data-records><table class="table spm-table mb-0">
+    <thead><tr>{% for label in report.columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in page %}<tr>{% for value in row %}<td {% if value|number %}class="text-end"{% endif %}>{{ value|report_value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    <tfoot><tr>{% for value in report.footer %}<td class="fw-bold {% if value|number %}text-end{% endif %}">{{ value|report_value }}</td>{% endfor %}</tr></tfoot>
+  </table></div>
+</section>
+{% include 'core/pager.html' %}
+<p class="small text-secondary">Totals and downloads include all matching rows.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

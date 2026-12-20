@@ -13,7 +13,7 @@
   </div>
 </div>
 
-<form class="d-flex gap-2 flex-wrap mb-4"><input type="search" name="q" value="{{ q }}" placeholder="Property, address or unit" aria-label="Search properties"><button class="btn btn-primary">Search</button><a href="." class="btn btn-light border">Clear</a></form>
+<form class="filter-row mb-4"><input type="search" name="q" value="{{ q }}" placeholder="Property, owner, address or unit" aria-label="Search properties"><select name="state" aria-label="Occupancy"><option value="">All units</option>{% for key,title in states %}<option value="{{ key }}" {% if state == key %}selected{% endif %}>{{ title }}</option>{% endfor %}</select><button class="btn btn-primary">Search</button><a href="." class="btn btn-light border">Clear</a></form>
 {% for p in properties %}
 <section class="spm-card mb-4 overflow-hidden">
   <div class="p-3 p-lg-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -25,7 +25,7 @@
         <div class="small text-secondary mt-1">Landlord: {{ p.landlord }}</div>
       </div>
     </div>
-    <div class="text-secondary small"><i class="bi bi-door-closed me-1"></i>{{ p.units.count }} registered units{% if can_manage %}<div class="mt-2"><a class="btn btn-sm btn-light border" href="{% url 'property-edit' p.pk %}" data-entry>Edit property</a> {% if not p.units.count %}<a class="btn btn-sm btn-outline-danger" href="{% url 'property-delete' p.pk %}">Delete</a>{% endif %}</div>{% endif %}</div>
+    <div class="text-secondary small"><i class="bi bi-door-closed me-1"></i>{{ p.units.count }} matching units{% if can_manage %}<div class="mt-2"><a class="btn btn-sm btn-light border" href="{% url 'property-edit' p.pk %}" data-entry>Edit property</a> {% if not p.units.count %}<a class="btn btn-sm btn-outline-danger" href="{% url 'property-delete' p.pk %}">Delete</a>{% endif %}</div>{% endif %}</div>
   </div>
   <div data-records class="table-responsive">
     <table class="table spm-table mb-0">
@@ -36,7 +36,7 @@
           <td class="fw-semibold">{{ u.unit_number }}</td>
           <td>UGX {{ u.monthly_rent|floatformat:0 }}</td>
           <td>
-            {% if u.status == "OCCUPIED" %}<span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Occupied</span>
+            {% if u.reserved %}<span class="badge text-bg-info">Reserved</span>{% elif u.status == "OCCUPIED" %}<span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Occupied</span>
             {% elif u.status == "VACANT" %}<span class="badge rounded-pill text-bg-light border text-secondary">Vacant</span>
             {% elif u.status == "PENDING_VERIFICATION" %}<span class="badge rounded-pill text-bg-warning-subtle text-warning-emphasis">Pending verification</span>
             {% elif u.status == "MAINTENANCE" %}<span class="badge rounded-pill text-bg-info-subtle text-info-emphasis">Maintenance</span>
@@ -60,6 +60,7 @@
   {% if can_manage %}<a data-entry href="new/" class="btn btn-primary">Add your first property</a>{% endif %}
 </div>
 {% endfor %}
+{% include "core/pager.html" %}
 {% endblock %}
 
 {% block panel %}{% include 'core/drawer.html' %}{% endblock %}

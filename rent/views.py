@@ -16,7 +16,18 @@ def rent_list(request):
         .prefetch_related("allocations", "late_fee_assessments__allocations")
         .filter(tenancy__unit__property__in=visible_properties(request.user))
     )
-    return render(request, "rent/list.html", {"charges": charges})
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+    q = request.GET.get("q", "").strip()
+    state = request.GET.get("state","")
+    if q:
+        charges = charges.filter(Q(tenancy__tenant__full_name__icontains=q) |
+            Q(tenancy__payment_reference__icontains=q) | Q(tenancy__unit__unit_number__icontains=q) |
+            Q(tenancy__unit__property__name__icontains=q))
+    if state in dict(RentCharge.STATUS):
+        charges = charges.filter(status=state)
+    page = Paginator(charges.order_by("-due_date","-pk"),25).get_page(request.GET.get("page"))
+    return render(request, "rent/list.html", dict(charges=page, page=page, q=q, state=state, states=RentCharge.STATUS))
 
 
 @login_required

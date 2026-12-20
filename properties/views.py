@@ -2,12 +2,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, Prefetch, Exists, OuterRef
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 
 from core.access import is_manager, visible_properties
 from tenants.forms import TenantForm
-from tenants.models import Tenant
+from tenants.models import Tenant, Tenancy
 from tenants.workflow import audit
 
 from .forms import PropertyForm, UnitForm
@@ -16,22 +17,30 @@ from .models import Property, Unit
 
 @login_required
 def property_list(request):
-    properties = (
-        visible_properties(request.user)
-        .select_related("landlord")
-        .prefetch_related("units")
-    )
+    properties = visible_properties(request.user).select_related("landlord")
     q = request.GET.get("q", "").strip()
+    state = request.GET.get("state","")
+    units = Unit.objects.annotate(reserved=Exists(Tenancy.objects.filter(
+        unit=OuterRef("pk"), status="PENDING", move_in__isnull=False)))
     if q:
-        properties = properties.filter(
-            Q(name__icontains=q)
-            | Q(address__icontains=q)
-            | Q(units__unit_number__icontains=q)
-        ).distinct()
+        units = units.filter(Q(property__name__icontains=q) | Q(property__address__icontains=q)
+            | Q(property__landlord__full_name__icontains=q) | Q(unit_number__icontains=q))
+        properties = properties.filter(Q(name__icontains=q) | Q(address__icontains=q)
+            | Q(landlord__full_name__icontains=q) | Q(units__unit_number__icontains=q)).distinct()
+    if state == "RESERVED":
+        units = units.filter(reserved=True)
+    elif state in dict(Unit.STATUS):
+        units = units.filter(status=state)
+        if state == "VACANT":
+            units = units.filter(reserved=False)
+    if state:
+        properties = properties.filter(pk__in=units.values("property_id"))
+    properties = properties.prefetch_related(Prefetch("units",queryset=units)).order_by("name","pk")
+    page = Paginator(properties,10).get_page(request.GET.get("page"))
     return render(
         request,
         "properties/list.html",
-        dict(properties=properties, can_manage=is_manager(request.user), q=q),
+        dict(properties=page, page=page, state=state, states=[*Unit.STATUS, ("RESERVED","Reserved")], can_manage=is_manager(request.user), q=q),
     )
 
 

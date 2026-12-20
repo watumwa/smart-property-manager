@@ -4,7 +4,7 @@
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
 <div><div class="spm-eyebrow">Rental accounts · UGX</div><h1 class="spm-page-title">{{ title }}</h1></div>
 <div><a class="btn btn-light border" href="/tenants/new/">New tenancy</a> <a class="btn btn-primary" href="/payments/">Payments ({{ pending }} pending)</a></div></div>
-<form class="d-flex gap-2 flex-wrap mb-3">
+<form class="filter-row mb-3">
 <input class="flex-fill" style="width:auto" aria-label="Search" name="q" value="{{ q }}" placeholder="Tenant, unit or payment code">
 <select style="width:auto;max-width:100%" aria-label="Property" name="property"><option value="">All properties</option>{% for p in props %}<option value="{{ p.pk }}" {% if prop == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
 {% if mode == "calendar" %}<input style="width:auto" aria-label="Month" type="month" name="month" value="{{ month|date:'Y-m' }}">{% endif %}

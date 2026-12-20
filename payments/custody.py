@@ -31,6 +31,9 @@ def centre(request):
     manager = is_manager(request.user)
     if not manager:
         history = history.filter(collector=request.user)
+    handover = request.GET.get("handover", "")
+    if handover.isdecimal() and len(handover) <= 18:
+        history = history.filter(pk=int(handover))
     from django.core.paginator import Paginator
     from django.db.models import Sum, Count, Q
     from django.utils.dateparse import parse_date
@@ -207,6 +210,16 @@ def workspace(request):
     guard(request)
     own = Payment.objects.filter(recorded_by=request.user, method="CASH", tenancy__unit__property__in=visible_properties(request.user))
     today = own.filter(created_at__date=timezone.localdate(), status__in=["PENDING","VERIFIED"])
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+    q = request.GET.get("q", "").strip()
+    state = request.GET.get("state", "")
+    recent = own.select_related("tenancy__tenant", "tenancy__unit").order_by("-pk")
+    if q:
+        recent = recent.filter(Q(tenancy__tenant__full_name__icontains=q) |
+                               Q(receipt_number__icontains=q) | Q(tenancy__unit__unit_number__icontains=q))
+    if state in dict(Payment.STATUS):
+        recent = recent.filter(status=state)
     template = "collector/workspace.html" if getattr(request, "collector", False) else "rent/collector.html"
     return render(request, template, {
         "cash_form": CashPaymentForm(properties=visible_properties(request.user)),
@@ -214,5 +227,6 @@ def workspace(request):
         "today_total": today.aggregate(total=Sum("amount"))["total"] or Decimal("0"),
         "today_count": today.count(),
         "unsubmitted": available(request.user).aggregate(total=Sum("amount"))["total"] or Decimal("0"),
-        "recent": own.select_related("tenancy__tenant","tenancy__unit").order_by("-pk")[:20],
+        "recent": Paginator(recent, 20).get_page(request.GET.get("page")),
+        "q": q, "state": state, "states": Payment.STATUS,
     })

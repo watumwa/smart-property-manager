@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from core.access import is_manager, visible_properties
 from core.providers import uganda
-from operations.models import LandlordPayout, MaintenanceRequest
+from operations.models import MaintenanceRequest
 from operations.views import change_repair
 from payments.mobile import MobileForm, available, reconcile, start
 from payments.models import CollectionAttempt, Payment
@@ -60,22 +60,8 @@ class PortalBoundary:
 def badge(request):
     if not request.user.is_authenticated:
         return {}
-    if getattr(request, "portal", None):
-        return {"unread": request.user.rental_notices.filter(read_at=None).count()}
-    count = MaintenanceRequest.objects.filter(
-        property__in=visible_properties(request.user),
-        status="OPEN",
-        tenancy__isnull=False,
-    ).count()
-    if is_manager(request.user):
-        count += (
-            Payment.objects.filter(status="PENDING").count()
-            + CollectionAttempt.objects.filter(status="REVIEW").count()
-            + LandlordPayout.objects.filter(status="PENDING")
-            .exclude(requested_by=request.user)
-            .count()
-        )
-    return {"unread": count}
+    from core.alerts import counts
+    return {"unread": sum(counts(request).values())}
 
 
 @login_required
@@ -276,48 +262,38 @@ def agreement(request, pk):
 @login_required
 @transaction.atomic
 def inbox(request):
+    if request.method == "GET":
+        from core.alerts import inbox_context
+        return render(request, "portal/inbox.html", inbox_context(request))
+    if request.method != "POST":
+        raise PermissionDenied
+    if getattr(request, "collector", False):
+        raise PermissionDenied
     if request.portal:
-        notes = request.user.rental_notices.all()
-        if request.method == "POST":
-            notes.filter(read_at=None).update(read_at=timezone.now())
-            return redirect("inbox")
-        return render(request, "portal/inbox.html", dict(notes=notes))
+        notes = request.user.rental_notices.filter(read_at=None)
+        if "note" in request.POST:
+            note_id = request.POST["note"]
+            if not note_id.isascii() or not note_id.isdigit() or len(note_id) > 18:
+                raise PermissionDenied
+            notes = notes.filter(pk=note_id)
+        notes.update(read_at=timezone.now())
+        return redirect("inbox")
     repairs = MaintenanceRequest.objects.filter(
         property__in=visible_properties(request.user), tenancy__isnull=False
     )
-    if request.method == "POST":
-        if not is_manager(request.user):
-            raise PermissionDenied
-        repair = get_object_or_404(
-            repairs.select_for_update(), pk=request.POST.get("id")
-        )
-        status = request.POST.get("status")
-        if status not in dict(repair.STATUS):
-            raise PermissionDenied
-        if status != repair.status:
-            change_repair(request.user, repair, status)
-            messages.success(request, "Maintenance status updated.")
-        return redirect("inbox")
-    return render(
-        request,
-        "portal/inbox.html",
-        dict(
-            pending=Payment.objects.filter(status="PENDING").count()
-            if is_manager(request.user)
-            else 0,
-            payout_reviews=LandlordPayout.objects.filter(status="PENDING")
-            .exclude(requested_by=request.user)
-            .select_related("landlord", "property")
-            if is_manager(request.user)
-            else [],
-            reviews=CollectionAttempt.objects.filter(status="REVIEW")
-            if is_manager(request.user)
-            else [],
-            repairs=repairs.select_related("unit__property").order_by("-pk"),
-            statuses=MaintenanceRequest.STATUS,
-            manager=is_manager(request.user),
-        ),
-    )
+    if not is_manager(request.user):
+        raise PermissionDenied
+    repair_id = request.POST.get("id", "")
+    if not repair_id.isascii() or not repair_id.isdigit() or len(repair_id) > 18:
+        raise PermissionDenied
+    repair = get_object_or_404(repairs.select_for_update(), pk=repair_id)
+    status = request.POST.get("status")
+    if status not in dict(repair.STATUS):
+        raise PermissionDenied
+    if status != repair.status:
+        change_repair(request.user, repair, status)
+        messages.success(request, "Maintenance status updated.")
+    return redirect("inbox")
 
 
 @login_required

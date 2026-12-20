@@ -1,18 +1,76 @@
-{% extends 'base.html' %}
+{% extends request.collector|yesno:"collector/base.html,base.html,base.html" %}
+{% load rental %}
+{% block title %}Notification centre{% endblock %}
 {% block content %}
-<div class="spm-eyebrow">Updates</div>
-{% if request.portal %}
-<h1 class="spm-page-title mb-3">Notifications</h1>
-{% if unread %}<form method="post" class="mb-3">{% csrf_token %}<button class="btn btn-light border">Mark all as read</button></form>{% endif %}
-{% for note in notes %}<article class="spm-card p-3 mb-2"><div class="small text-secondary">{% if not note.read_at %}<span class="badge text-bg-primary">New</span>{% endif %} {{ note.created_at|date:"d M Y · H:i" }}</div>{{ note.message }}</article>{% empty %}<div class="spm-card p-4">Your rent reminders, receipt confirmations and maintenance updates will appear here.</div>{% endfor %}
-{% else %}
-<h1 class="spm-page-title mb-4">Notifications</h1>
-{% if pending %}<a class="spm-card d-block p-3 mb-3" href="/payments/?state=PENDING">{{ pending }} payment{{ pending|pluralize }} awaiting verification →</a>{% endif %}
-{% for row in payout_reviews %}<a class="spm-card d-block p-3 mb-3" href="{% url "owner-account" row.property_id %}">Review payout #{{ row.pk }} · {{ row.landlord }} · {{ row.property }} · UGX {{ row.amount }} →</a>{% endfor %}
-{% for attempt in reviews %}<div class="alert alert-warning">Review mobile payment {{ attempt.reference }} · {{ attempt.tenancy }} · UGX {{ attempt.amount }} with the provider.<form method="post" action="{% url 'mobile-recheck' attempt.pk %}" data-confirm="Check this reference again? A verified match will post automatically.">{% csrf_token %}<button class="btn btn-sm btn-light border">Recheck with provider</button></form></div>{% endfor %}
-<h2 class="h5">Maintenance requests</h2>
-{% for r in repairs %}<section class="spm-card p-4 mb-3"><div class="small text-secondary">#{{ r.pk }} · {{ r.created_at|date:"d M Y" }} · {{ r.get_priority_display }} priority</div>
-<h2 class="h5 mt-2">{{ r.unit }} · {{ r.reported_by }}</h2><p>{{ r.description }}</p>
-{{ r.get_status_display }} · <a href="/operations/maintenance/?q=%23{{ r.pk }}#record-{{ r.pk }}">Manage request</a></section>
-{% empty %}<div class="spm-card p-4">No tenant requests for your properties.</div>{% endfor %}{% endif %}
+<style>
+.alert-centre{max-width:960px;margin:auto}
+.alert-centre nav,.alert-centre form,.alert-line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.alert-centre nav{margin:14px 0}
+.alert-centre nav a,.alert-centre button,.alert-centre .act{display:inline-block;border:1px solid #ccd9e7;border-radius:10px;text-decoration:none;font-weight:600;padding:10px 13px;background:white;color:#173f68;font-size:14px}
+.alert-centre nav a[aria-current],.alert-centre button{color:white;background:#12375f}
+.alert-centre article{padding:17px 19px;background:white;border:1px solid #dee7f0;border-radius:14px;margin:10px 0;overflow-wrap:anywhere}
+.alert-centre article p{margin:5px 0 10px}
+.alert-centre input[type=search]{flex:1 1 180px;min-width:0;margin:0}
+.alert-line{justify-content:space-between}
+.alert-centre small{color:#526980}
+.alert-centre h2{font-size:17px;margin:5px 0}
+.alert-centre .list-pager{justify-content:center}
+</style>
+<div class="alert-centre" id="alerts">
+<div class="alert-line">
+  <div><h1 class="spm-page-title">Notification centre</h1><small>{{ unread }} {% if request.portal %}unread{% else %}open{% endif %} · Grouped by category</small></div>
+  {% if request.portal and unread %}<form method="post">{% csrf_token %}<button>Mark all as read</button></form>{% endif %}
+</div>
+<nav aria-label="Categories">
+  <a href="{% querystring category=None page=None %}" {% if not category %}aria-current="page"{% endif %}>All</a>
+  {% for key,title,count in tabs %}<a href="{% querystring category=key page=None %}" {% if category == key %}aria-current="page"{% endif %}>{{ title }}{% if count %} · {{ count }}{% endif %}</a>{% endfor %}
+</nav>
+<form method="get">
+  <input name="category" type="hidden" value="{{ category }}">
+  <input name="q" type="search" value="{{ q }}" placeholder="Search notifications" aria-label="Search notifications">
+  <button>Search</button>{% if q %}<a href="{% querystring q=None page=None %}">Reset</a>{% endif %}
+</form>
+{% for key,row in items %}
+<article>
+  {% if request.portal %}
+    <small>{% if not row.read_at %}New · {% endif %}{{ row.created_at|date:"d M Y · H:i" }}</small>
+    <p>{{ row.message }}</p>
+    <div class="alert-line"><a href="/portal/">My rental</a>
+    {% if not row.read_at %}<form method="post">{% csrf_token %}<button name="note" value="{{ row.pk }}">Mark as read</button></form>{% endif %}</div>
+  {% elif key == "cash" or key == "variance" %}
+    <small>{{ row.created_at|date:"d M Y · H:i" }} · {{ row.collector }}</small>
+    <h2>Handover #{{ row.pk }} · {% if key == "variance" %}Difference UGX {{ row.discrepancy|report_value }}{% else %}Awaiting confirmation{% endif %}</h2>
+    <p>Declared UGX {{ row.declared|report_value }} · Expected UGX {{ row.expected|report_value }}</p>
+    <a class="act" href="{% url 'cash-custody' %}?handover={{ row.pk }}#history">Review handover</a>
+  {% elif key == "payments" %}
+    <small>{{ row.display_reference }} · {{ row.created_at|date:"d M Y" }}</small>
+    <h2>Awaiting verification · UGX {{ row.amount|report_value }}</h2><p>{{ row.tenancy }}</p>
+    {% if request.collector %}<a class="act" href="{% url 'collector-workspace' %}?q={{ row.display_reference|urlencode }}#receipts">My receipt</a>
+    {% else %}<a class="act" href="/payments/?state=PENDING&amp;q={{ row.display_reference|urlencode }}">Review payment</a>{% endif %}
+  {% elif key == "payouts" %}
+    <h2>Payout #{{ row.pk }} · UGX {{ row.amount|report_value }}</h2><p>{{ row.landlord }} · {{ row.property }}</p>
+    <a class="act" href="{% url 'owner-account' row.property_id %}">Review payout</a>
+  {% elif key == "mobile" %}
+    <h2>Mobile payment review · UGX {{ row.amount|report_value }}</h2><p>{{ row.tenancy }} · {{ row.reference }}</p>
+    <form method="post" action="{% url 'mobile-recheck' row.pk %}" data-confirm="Recheck with the provider and post a verified match?">{% csrf_token %}<button>Recheck with provider</button></form>
+  {% elif key == "expiry" %}
+    <h2>Agreement ends {{ row.end_date|date:"d M Y" }}</h2><p>{{ row }}</p>
+    <a class="act" href="{% url 'tenancy-statement' row.pk %}">Review agreement</a>
+  {% else %}
+    <small>#{{ row.pk }} · {{ row.get_priority_display }} priority · {{ row.get_status_display }}</small>
+    <h2>{{ row.unit }} · {{ row.reported_by }}</h2><p>{{ row.description }}</p>
+    {% if manager %}
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="id" value="{{ row.pk }}">
+      <label for="repair-{{ row.pk }}">Status</label>
+      <select id="repair-{{ row.pk }}" name="status">
+      {% for value,label in row.STATUS %}<option value="{{ value }}" {% if row.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select><button>Update request</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</article>
+{% empty %}<article>{% if q %}No matching notifications.{% else %}Nothing to review here.{% endif %}</article>{% endfor %}
+{% include 'core/pager.html' %}
+</div>
 {% endblock %}

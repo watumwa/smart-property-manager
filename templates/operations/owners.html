@@ -7,6 +7,7 @@
   <p class="spm-subtitle">Each property has its own commission agreement and payout balance.</p></div>
   <a href="/reports/?report=balances" class="btn btn-primary"><i class="bi bi-download me-2"></i>Balance report</a>
 </div>
+<form method="get" class="filter-row mb-3"><input type="search" value="{{ q }}" name="q" placeholder="Landlord or property" aria-label="Search landlord accounts"><button class="btn btn-primary">Search</button><a class="btn btn-light border" href=".">Reset</a></form>
 <section class="spm-card overflow-hidden">
 <div class="table-responsive" data-records>
 <table class="table spm-table mb-0">
@@ -21,4 +22,5 @@
 </tr>
 {% empty %}<tr><td colspan="6" class="text-center p-5">Add a property and assign a landlord to get started.</td></tr>{% endfor %}
 </tbody></table></div></section>
+{% include 'core/pager.html' %}
 {% endblock %}

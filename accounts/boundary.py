@@ -38,7 +38,7 @@ class CollectorBoundary:
         if not user.staff_profile.is_active or not user.is_active:
             logout(request)
             raise PermissionDenied
-        if name in {"collector-session", "session-idle"}:
+        if name in {"collector-session", "session-idle", "inbox"}:
             return None
         if name in self.allowed:
             return None

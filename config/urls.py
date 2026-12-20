@@ -4,6 +4,7 @@ from django.urls import include, path
 
 from accounts.inactivity import session_idle
 from accounts.collector_login import WorkspaceLoginView, collector_session
+from core.insights import insights
 from core.reports import reports
 from core.views import dashboard
 from core import pwa, health
@@ -59,6 +60,7 @@ urlpatterns = [
     path("accounts/login/", WorkspaceLoginView.as_view(), name="login"),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", dashboard, name="dashboard"),
+    path("insights/", insights, name="insights"),
     path("reports/", reports, name="reports"),
     path("properties/", include("properties.urls")),
     path("tenants/", include("tenants.urls")),

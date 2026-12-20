@@ -50,7 +50,7 @@ MANAGEMENT = {
     "movements",
     "deposits",
 }
-CURRENT = {"balances", "arrears", "occupancy", "deposits"}
+CURRENT = {"vacancy", "forecast", "ending", "balances", "arrears", "occupancy", "deposits"}
 
 
 class Filters(forms.Form):

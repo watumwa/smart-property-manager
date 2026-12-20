@@ -71,7 +71,8 @@ for(const period of periods){
 for(const table of document.querySelectorAll('[data-records] table')){
  const headings=Array.from(table.tHead?.rows[0]?.cells||[],th=>th.textContent.trim());
  if(!headings.length)continue;
- for(const cell of table.querySelectorAll('tbody td:not([colspan])')){
+ for(const cell of table.querySelectorAll('tbody td:not([colspan]),tfoot td:not([colspan])')){
+   if(!cell.textContent.trim()&&!cell.children.length)continue;
    cell.dataset.heading=headings[cell.cellIndex]||'';
    const content=document.createElement('div');
    content.className='cell-value';

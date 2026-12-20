@@ -76,6 +76,7 @@
     @media print{.spm-sidebar,header,.no-print,form,.btn{display:none!important}.spm-main{margin:0!important}.table-responsive{overflow:visible}}
   </style>
   {% include 'core/design.html' %}
+  {% include 'core/workspace_style.html' %}
   {% include 'core/pwa_head.html' %}
   {% block extra_head %}{% endblock %}
 </head>
@@ -107,6 +108,7 @@
       <div class="spm-nav-label">Management</div>
       <a class="spm-nav-link {% if "/operations/" in request.path %}active{% endif %}" href="/operations/expenses/"><i class="bi bi-tools"></i> Property operations</a>
       {% if request.user.is_superuser or request.user.staff_profile.is_active and request.user.staff_profile.role == "MANAGER" %}<a class="spm-nav-link {% if "/landlords/" in request.path %}active{% endif %}" href="/landlords/"><i class="bi bi-bank"></i> Landlord accounts</a>{% endif %}
+      <a class="spm-nav-link {% if '/insights/' in request.path %}active{% endif %}" href="/insights/"><i class="bi bi-graph-up-arrow"></i> Portfolio insights</a>
       <a class="spm-nav-link {% if '/reports/' in request.path %}active{% endif %}" href="/reports/"><i class="bi bi-bar-chart-line"></i> Financial reports</a>
     </nav>
 
@@ -147,6 +149,7 @@
     </header>
 
     <main class="spm-content" id="content" tabindex="-1">
+      <div class="print-brand" style="display:none"><strong>Smart Property Manager</strong><span>UGX · {% now "d M Y, H:i" %} · {{ request.user.username }}</span></div>
       {% if messages %}
         <div class="feedback" aria-label="Messages">{% for message in messages %}
           <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="{% if message.level == 25 %}status{% else %}alert{% endif %}">

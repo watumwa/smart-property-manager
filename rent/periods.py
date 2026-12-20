@@ -8,14 +8,14 @@ from tenants.models import RentTerms, Tenancy
 from .services import generate_charge_for_tenancy, next_month_date, safe_due_date
 
 
-def terms_for(lease, month):
+def terms_for(lease, month, terms_history=None):
     if not lease.recovery_from or month < lease.recovery_from:
         return lease
-    terms = (
-        lease.terms.filter(effective_month__lte=month)
-        .order_by("-effective_month")
-        .first()
-    )
+    if terms_history is None:
+        terms = lease.terms.filter(effective_month__lte=month).order_by("-effective_month").first()
+    else:
+        # Projection callers prefetch terms in descending effective date order.
+        terms = next((t for t in terms_history if t.effective_month <= month), None)
     if not terms:
         raise ValueError("Historical rent terms are missing")
     return terms
@@ -33,7 +33,7 @@ def snapshot(lease, month, amount):
     )
 
 
-def period(lease, month):
+def period(lease, month, *, terms_history=None):
     anchor = lease.due_day or lease.start_date.day
     start = safe_due_date(month.year, month.month, anchor)
     initial = month == lease.start_date.replace(day=1)
@@ -46,7 +46,7 @@ def period(lease, month):
     if lease.end_date:
         end = min(end, lease.end_date)
     due = start if lease.billing_mode == "ADVANCE" else end + timedelta(days=1)
-    terms = terms_for(lease, month)
+    terms = terms_for(lease, month, terms_history)
     amount = (
         lease.first_amount
         if initial and lease.first_amount is not None
