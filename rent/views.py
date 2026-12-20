@@ -30,6 +30,39 @@ def rent_list(request):
     return render(request, "rent/list.html", dict(charges=page, page=page, q=q, state=state, states=RentCharge.STATUS))
 
 
+def month_grid(rows, month, today, params):
+    """Build day links from the entire filtered month before paginating the detail list."""
+    from calendar import Calendar
+    from datetime import date, timedelta
+
+    from .periods import next_month_date
+
+    days = {}
+    for day in Calendar().itermonthdates(month.year, month.month):
+        days[day] = dict(date=day, current=day.month == month.month, events=[], rows=[])
+    for row in rows:
+        due = days[row["due"]]
+        due["rows"].append(row)
+        kind = "Forecast" if row["status"] == "Forecast" else row["timing"]
+        due["events"].append(dict(kind=kind, row=row))
+        grace = days.get(row["grace"])
+        if grace and grace["current"] and row["grace"] != row["due"] and row["rent"]:
+            grace["events"].append(dict(kind="Grace ends", row=row))
+            grace["rows"].append(row)
+
+    listing = params.get("view") == "list"
+    selected = next((d for d in days.values() if d["current"] and
+                     d["date"].isoformat() == params.get("day") and not listing), None)
+    for day in days.values():
+        day["events"].sort(key=lambda event: event["kind"] == "Grace ends")
+    return dict(
+        days=days.values(), weekdays="Mon Tue Wed Thu Fri Sat Sun".split(),
+        today=today, listing=listing, selected=selected,
+        previous_month=month - timedelta(days=1) if month > date(1900, 1, 1) else None,
+        next_month=next_month_date(month, 1) if month < date(9900, 12, 1) else None,
+    )
+
+
 @login_required
 def centre(request, mode):
     from datetime import date, timedelta
@@ -139,6 +172,8 @@ def centre(request, mode):
                         True,
                     )
     rows.sort(key=lambda r: r["due"])
+    grid = month_grid(rows, month, today, request.GET) if mode == "calendar" else {}
+    details = grid["selected"]["rows"] if grid.get("selected") else rows
     pending = Payment.objects.filter(tenancy__in=leases, status="PENDING").count()
     return render(
         request,
@@ -161,6 +196,8 @@ def centre(request, mode):
                 if r["due"] <= today and r["status"] != "Forecast"
             ),
             fees=sum(r["fees"] for r in rows),
-            page=Paginator(rows, 25).get_page(request.GET.get("page")),
+            period_count=len(rows),
+            page=Paginator(details, 25).get_page(request.GET.get("page")),
+            **grid,
         ),
     )

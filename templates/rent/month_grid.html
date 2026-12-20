@@ -1,0 +1,76 @@
+<style>
+.rent-month{--line:#d8e4f1;--accent:#205ab2;border-block:1px solid var(--line);scroll-margin-top:90px}
+.rm-tools,.rm-nav,.rm-key,.rm-detail{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.rm-tools,.rm-detail{padding:14px 20px;justify-content:space-between}
+.rm-tools h2,.rm-detail h2{margin:0;font-size:1.05rem;font-weight:700}
+.rm-nav a,.rm-detail a{color:var(--accent);font-size:.875rem;font-weight:600;text-decoration:none;border:1px solid #ccdbed;border-radius:10px;background:#ffffffb0;display:grid;place-items:center;min-width:38px;min-height:38px;padding:5px 11px}
+.rm-nav a:hover,.rm-detail a:hover{background:#dceafb}
+.rm-nav a[aria-current]{background:var(--accent);color:white;border-color:var(--accent)}
+.rm-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.rm-heading{background:#eaf2fc;text-align:center;font-size:.8rem;font-weight:650;color:#405977;padding:8px 0}
+.rm-grid .rm-day{display:block;min-height:88px;min-width:0;padding:6px;background:#fbfdff;color:#243d5a;text-decoration:none;font-size:.84rem;overflow:hidden}
+.rm-grid .rm-other{background:#eff4fa;color:#8293a9}
+.rm-day:nth-child(7n+6):not(.rm-other),.rm-day:nth-child(7n):not(.rm-other){background:#f4f8fe}
+.rm-grid a.rm-day:hover,.rm-grid a.rm-day[aria-current]{background:#e1eeff;box-shadow:inset 0 0 0 2px #4883d2}
+.rm-grid a:focus-visible{outline:3px solid #144899;outline-offset:-3px}
+.rm-day time{display:inline-grid;place-items:center;width:27px;height:27px;font-weight:600}
+.rm-day .rm-today{background:var(--accent);border-radius:50%;color:white}
+.rm-tag{display:block;background:#deebff;color:#194d96;border-radius:6px;font-size:.74rem;line-height:1.5;padding:2px 6px;margin-top:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+.rm-tag[data-kind="Settled"]{background:#dbf4e9;color:#156046}
+.rm-tag[data-kind="Overdue"]{background:#ffe3e6;color:#9c2639}
+.rm-tag[data-kind="Forecast"]{background:#ece9ff;color:#513b98}
+.rm-tag[data-kind="Grace ends"]{background:#fff0cb;color:#804700}
+.rm-key{padding:10px 18px;gap:6px 12px}
+.rm-key .rm-tag{margin:0}
+.rm-more{font-size:.75rem;color:#315a89;font-weight:600}
+.rm-detail{scroll-margin-top:90px;padding-bottom:0}
+@media(max-width:760px){
+ .rm-tools,.rm-detail{padding:12px}.rm-nav{gap:5px}.rm-nav a{min-height:40px;min-width:36px;padding:4px 8px;font-size:.8rem}
+ .rm-grid .rm-day{min-height:60px;text-align:center;padding:4px 0}
+ .rm-day .rm-tag{display:inline-block;font-size:0;padding:0;width:7px;height:7px;border-radius:50%;background:currentColor;vertical-align:middle;margin:0}
+ .rm-day time{display:grid;margin:0 auto}.rm-more{display:block;font-size:.65rem}
+ .rm-key{padding:9px;gap:5px}.rm-key .rm-tag{font-size:.68rem}.rm-heading{font-size:.7rem}
+}
+@media(max-width:360px){.rm-tools{padding:10px 6px}.rm-nav{gap:3px}.rm-nav a{padding:4px 6px;min-width:33px}}
+@media print{.rm-nav,.rm-detail a{display:none}.rm-grid .rm-day{min-height:55px}.rm-grid{break-inside:avoid}}
+</style>
+<section class="rent-month" id="month-grid" aria-label="Monthly rent schedule">
+  <div class="rm-tools">
+    <h2>{{ month|date:"F Y" }}</h2>
+    <nav class="rm-nav" aria-label="Calendar navigation">
+      {% if previous_month %}<a href="{% querystring month=previous_month|date:'Y-m' day=None page=None %}#month-grid" aria-label="Previous month"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>{% endif %}
+      <a href="{% querystring month=today|date:'Y-m' day=None page=None %}#month-grid">Today</a>
+      {% if next_month %}<a href="{% querystring month=next_month|date:'Y-m' day=None page=None %}#month-grid" aria-label="Next month"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>{% endif %}
+      <a href="{% querystring view=None page=None day=None %}#month-grid" {% if not listing %}aria-current="true"{% endif %}>Month</a>
+      <a href="{% querystring view='list' page=None day=None %}#month-grid" {% if listing %}aria-current="true"{% endif %}>List</a>
+    </nav>
+  </div>
+  {% if not listing %}
+  <div class="rm-grid">
+    {% for weekday in weekdays %}<div class="rm-heading">{{ weekday }}</div>{% endfor %}
+    {% for day in days %}
+      {% if day.current %}
+      <a class="rm-day" href="{% querystring day=day.date|date:'Y-m-d' page=None %}#periods"
+         aria-label="{{ day.date|date:'l j F Y' }}{% if day.date == today %}, today{% endif %}, {{ day.events|length }} event{{ day.events|pluralize }}{% for event in day.events|slice:':2' %}, {{ event.kind }} for {{ event.row.lease.tenant }}{% endfor %}"
+         {% if selected.date == day.date %}aria-current="date"{% endif %}>
+        <time datetime="{{ day.date|date:'Y-m-d' }}" {% if day.date == today %}class="rm-today"{% endif %}>{{ day.date.day }}</time>
+        {% for event in day.events|slice:":2" %}
+        <span class="rm-tag" data-kind="{{ event.kind }}" title="{{ event.row.lease }} · {{ event.kind }} · UGX {{ event.row.rent|floatformat:'-2g' }} rent">{{ event.row.lease.unit.unit_number }} · {% if event.kind == "Grace ends" %}Grace ends{% else %}{{ event.row.lease.tenant }}{% endif %}</span>
+        {% endfor %}
+        {% if day.events|length > 2 %}<span class="rm-more">+{{ day.events|length|add:"-2" }}</span>{% endif %}
+      </a>
+      {% else %}<span class="rm-day rm-other" aria-hidden="true"><time>{{ day.date.day }}</time></span>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="rm-key">
+    <span class="rm-tag">Rent due</span><span class="rm-tag" data-kind="Grace ends">Grace ends</span>
+    <span class="rm-tag" data-kind="Overdue">Overdue</span><span class="rm-tag" data-kind="Settled">Settled</span>
+    <span class="rm-tag" data-kind="Forecast">Forecast</span>
+  </div>
+  {% endif %}
+</section>
+<div class="rm-detail" id="periods" tabindex="-1">
+  {% if selected %}<h2>{{ selected.date|date:"l, j F Y" }} · {{ page.paginator.count }} period{{ page.paginator.count|pluralize }}</h2>
+  <a href="{% querystring day=None page=None %}#month-grid">Show full month</a>
+  {% else %}<h2>All periods due in {{ month|date:"F Y" }}</h2>{% endif %}
+</div>
