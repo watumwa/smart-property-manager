@@ -72,6 +72,19 @@ footer{position:fixed;bottom:0;left:0;right:0;z-index:5;padding-bottom:env(safe-
 #queue-items p{margin-top:10px}
 @media(max-width:540px){.pair{display:block}.entry{gap:8px}.receipt-actions .btn{font-size:14px}}
 @media print{header,footer,.no-print,.notice{display:none!important}main{padding:0}body{background:white}#receipt-document{margin:0;box-shadow:none}}
+@media screen{
+:root{--navy:#172d46;--muted:#506780;--line:#d3e0ee}
+body{background:radial-gradient(ellipse at 85% 0%,#d5e6fb,transparent 55%),#e8f0f8;color:var(--navy)}
+header,footer{background:#edf4fc;border-color:var(--line);box-shadow:0 3px 15px #7895b520}
+.avatar{background:#dce9fa;color:#2463c4}
+.panel,.hero{background:linear-gradient(145deg,#f5f9fe,#eaf2fb);border:1px solid #f9fcff;box-shadow:5px 7px 18px #819db526,-3px -3px 10px #ffffffa0;color:var(--navy)}
+.hero small,.hero a{color:#405b78}.hero .line:last-child{border-color:var(--line)}
+input,select,textarea{background:#f7faff;border-color:#c6d6e8}
+.primary,.receipt-actions .btn-primary{background:#2463c4;color:white;box-shadow:0 3px 9px #2463c426}
+.secondary{background:#dce9fa;color:#174b9d}
+.tabs a[aria-current]{color:#174b9d;border-color:#2463c4;background:#dce9fa}
+:focus-visible{outline-color:#2463c4}
+}
 </style>
 {% block extra_head %}{% endblock %}
 </head>
