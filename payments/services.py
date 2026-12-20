@@ -381,6 +381,25 @@ def verify_and_allocate(payment, user):
     return post_verified(payment, user, bank_transaction)
 
 
+def _ensure_earlier_rent_charges(tenancy):
+    """Materialize missing elapsed periods before allocating verified money.
+
+    The caller holds the tenancy lock. Respect the recovery boundary so
+    historical balances outside the managed account are not recreated.
+    """
+    from rent.periods import missing
+
+    if tenancy.status != "ACTIVE" or not tenancy.start_date:
+        return False
+    created = False
+    for month, values in list(missing(tenancy, timezone.localdate())):
+        _, was_created = RentCharge.objects.get_or_create(
+            tenancy=tenancy, billing_month=month, defaults=values
+        )
+        created = created or was_created
+    return created
+
+
 def post_verified(payment, user, bank_transaction=None):
     """Caller holds the tenancy lock and verified the source in this transaction."""
     from tenants.notices import notify
@@ -394,7 +413,7 @@ def post_verified(payment, user, bank_transaction=None):
     payment.verified_at = timezone.now()
     payment.verified_by = user
     payment.save(update_fields=["status", "verified_at", "verified_by", "updated_at"])
-    if Payment.objects.filter(
+    if _ensure_earlier_rent_charges(payment.tenancy) or Payment.objects.filter(
         tenancy=payment.tenancy,
         status="VERIFIED",
         payment_date__gt=payment.payment_date,
@@ -423,7 +442,10 @@ def post_verified(payment, user, bank_transaction=None):
 
 @transaction.atomic
 def allocate_available_credit(tenancy):
-    Tenancy.objects.select_for_update().get(pk=tenancy.pk)
+    tenancy = Tenancy.objects.select_for_update().get(pk=tenancy.pk)
+    if _ensure_earlier_rent_charges(tenancy):
+        rebuild_allocations(tenancy, None)
+        return
     payments = (
         Payment.objects.select_for_update()
         .filter(
@@ -443,6 +465,7 @@ def rebuild_allocations(tenancy, user, restore=False):
     from rent.services import principal_outstanding_on_late_day
 
     tenancy = Tenancy.objects.select_for_update().get(pk=tenancy.pk)
+    _ensure_earlier_rent_charges(tenancy)
     charges = list(tenancy.rent_charges.select_for_update().order_by("due_date", "pk"))
     changed = PaymentAllocation.objects.filter(payment__tenancy=tenancy).update(
         retired_at=timezone.now()
