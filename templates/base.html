@@ -19,6 +19,23 @@
     body { background: var(--spm-page); color: var(--spm-ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
     .spm-shell { min-height: 100vh; }
     .place-items-center { place-items: center; }
+    .spm-sidebar {
+      scrollbar-width: thin;
+      scrollbar-color: #85a5ca transparent;
+    }
+    /* Chromium gives standard scrollbar properties precedence over the custom thumb. */
+    @supports selector(::-webkit-scrollbar) {
+      .spm-sidebar { scrollbar-width: auto; scrollbar-color: auto; }
+      .spm-sidebar::-webkit-scrollbar { width: 6px; background: transparent; }
+      .spm-sidebar::-webkit-scrollbar-track { background: transparent; margin-block: 16px; }
+      .spm-sidebar::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+      .spm-sidebar::-webkit-scrollbar-thumb { background: #85a5ca; border-radius: 99px; }
+      .spm-sidebar::-webkit-scrollbar-thumb:hover { background: #4c77aa; }
+    }
+    @media (forced-colors: active) {
+      .spm-sidebar { scrollbar-width: auto; scrollbar-color: auto; }
+      .spm-sidebar::-webkit-scrollbar-thumb { background: ButtonText; }
+    }
     .spm-sidebar { overflow-y:auto; width: 250px; background: var(--spm-sidebar); color: #fff; min-height: 100vh; position: fixed; inset: 0 auto 0 0; z-index: 1030; padding: 24px 16px; }
     .spm-brand { display:flex; align-items:center; gap:12px; color:#fff; text-decoration:none; font-weight:700; font-size:1.03rem; padding: 0 10px 28px; }
     .spm-brand-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#1D4E89; color:white; font-size:1.15rem; }
