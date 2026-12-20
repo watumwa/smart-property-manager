@@ -13,7 +13,7 @@ from django.db.models import Q
 from operations.models import AuditLog
 from rent.models import LateFeeAssessment, RentCharge
 from rent.services import reconcile_late_fees_for_charge
-from tenants.models import Tenancy
+from tenants.models import DepositEntry, Tenancy
 
 from .models import BankTransaction, Payment, PaymentAllocation
 
@@ -110,6 +110,19 @@ def find_tenancy_from_narrative(narrative):
     return matches[0] if len(matches) == 1 else None
 
 
+def _security_deposit_reference(reference):
+    return bool(reference and DepositEntry.objects.filter(
+        reference__iexact=reference, kind="RECEIPT"
+    ).exists())
+
+
+def _security_deposit_narrative(narrative):
+    return bool(re.search(
+        r"\b(?:security|refundable|rental|rent|damage|tenancy)\s+deposit\b|\bdeposit\s+for\s+(?:security|damages)\b",
+        narrative or "", re.IGNORECASE,
+    ))
+
+
 @transaction.atomic
 def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
     bank_transaction = BankTransaction.objects.select_for_update().get(
@@ -122,6 +135,8 @@ def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
     from .models import CashBankDeposit
     if CashBankDeposit.objects.filter(reference=bank_transaction.bank_reference).exists():
         raise ValueError("This bank reference is reserved for a cash deposit")
+    if _security_deposit_reference(bank_transaction.bank_reference) or _security_deposit_narrative(bank_transaction.narrative):
+        raise ValueError("Security deposit transactions must be recorded in the separate deposit ledger.")
     if bank_transaction.matched_payment_id:
         if bank_transaction.matched_payment.tenancy_id == tenancy.pk:
             return bank_transaction.matched_payment
@@ -182,6 +197,8 @@ def match_transaction(bank_transaction, tenancy, user=None, automatic=False):
 
 
 def auto_match_transaction(bank_transaction):
+    if _security_deposit_reference(bank_transaction.bank_reference) or _security_deposit_narrative(bank_transaction.narrative):
+        return None
     from .models import CashBankDeposit
     if CashBankDeposit.objects.filter(reference=bank_transaction.bank_reference).exists():
         return None
@@ -403,6 +420,11 @@ def _ensure_earlier_rent_charges(tenancy):
 def post_verified(payment, user, bank_transaction=None):
     """Caller holds the tenancy lock and verified the source in this transaction."""
     from tenants.notices import notify
+
+    if any(_security_deposit_reference(ref) for ref in (payment.bank_reference, payment.receipt_number)):
+        raise ValueError("A security deposit receipt cannot be verified as rent.")
+    if bank_transaction and _security_deposit_narrative(bank_transaction.narrative):
+        raise ValueError("Security deposit transactions must be recorded in the separate deposit ledger.")
 
     notify(
         payment.tenancy_id,
