@@ -4,47 +4,169 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sign in · Smart Property Manager</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 {% include 'core/pwa_head.html' %}
+<script>
+try {
+  if (localStorage.getItem('spm-login-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+} catch {}
+</script>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 12% 12%,#c7d9d3 0,transparent 55%),radial-gradient(ellipse at 88% 88%,#d9dce5 0,transparent 55%),#edf1ef;color:#263746;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
-.login-shell{width:100%;max-width:410px}.brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:24px;font-weight:650;letter-spacing:-.025em;font-size:17px}.brand-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#263b49;color:white;font-size:21px;box-shadow:0 5px 14px #263b491a}
-.login-card{background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.92);border-radius:22px;padding:34px;box-shadow:0 14px 45px #263b4910;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
-h1{text-align:center;font-size:28px;letter-spacing:-.045em;margin:0 0 24px;font-weight:650;line-height:1.2}.field{margin-bottom:19px}label{display:block;font-weight:550;margin-bottom:8px}.input-wrap{position:relative}.input-wrap>i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#667d7a;pointer-events:none}
-input:not([type=hidden]){width:100%;height:49px;border:1px solid #cbd6d3;border-radius:11px;background:#ffffffb8;color:#263746;padding:0 44px;font:inherit;transition:border-color .15s,box-shadow .15s}input:focus{outline:none;border-color:#527e73;box-shadow:0 0 0 3px #527e7322}
-.password-toggle{position:absolute;right:5px;top:3px;width:43px;height:43px;border:0;background:transparent;color:#526574;border-radius:8px;cursor:pointer;font-size:17px}.password-toggle:hover{background:#e6eeeb}
-.submit{width:100%;min-height:49px;display:flex;justify-content:center;align-items:center;gap:10px;border:0;border-radius:11px;background:#263b49;color:#fff;font:inherit;font-weight:650;cursor:pointer;transition:background .15s,transform .15s}.submit:hover{background:#344f5e}.submit:active{transform:translateY(1px)}.submit:disabled{opacity:.7;cursor:wait}button:focus-visible{outline:2px solid #527e73;outline-offset:3px}
-.error{padding:12px;border:1px solid #e8c6c2;background:#fff1ef;color:#8a3434;border-radius:10px;margin-bottom:16px;line-height:1.5}.field-error{color:#8a3434;margin-top:6px;font-size:12px}
-footer{text-align:center;color:#5c6d72;margin-top:22px;font-size:12px;line-height:1.7}footer strong{color:#34495b;font-weight:650}.secure{display:flex;justify-content:center;align-items:center;gap:6px;margin-bottom:8px}
-@media(max-width:480px){body{padding:20px}.login-card{padding:25px;border-radius:18px}input:not([type=hidden]){font-size:16px}.brand{font-size:16px}}
+*{box-sizing:border-box}
+:root{
+  --sky:#e2ebfa;--light:#f6faff;--edge:#fff;--shade:#829ccc56;
+  --ink:#0a183a;--muted:#455d80;--blue:#144cc2;--glow:#86adff;
+  --surface:linear-gradient(148deg,#eff5ffcc,#d9e5f9de);
+  --lift:0 13px 22px -8px var(--shade),inset 1px 2px 3px var(--edge),inset -1px -2px 4px #b6cef645;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;--sky:#0e1b36;--light:#1c3258;--edge:#496591;--shade:#030919ae;
+  --ink:#f2f7ff;--muted:#c1d2ed;--blue:#9ac3ff;--glow:#285dc6;
+  --surface:linear-gradient(145deg,#213a62,#172b4c);
+}
+body{
+  margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;
+  padding:calc(28px + env(safe-area-inset-top)) 24px calc(26px + env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 24%,var(--light),transparent 64%),var(--sky);
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);
+}
+[hidden]{display:none!important}
+.scenery{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.orb{position:absolute;border-radius:50%;background:var(--surface);box-shadow:var(--lift)}
+.ring{outline:1px solid var(--edge);border:clamp(16px,3.5vw,60px) solid transparent;
+  background:linear-gradient(145deg,var(--light),var(--sky)) padding-box,linear-gradient(130deg,var(--edge),var(--glow),var(--light)) border-box}
+.ring:after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 -2px 4px var(--edge),0 10px 26px #175cff60}
+.nw{width:clamp(290px,46vw,800px);aspect-ratio:1;left:0;top:0;transform:translate(-48%,-48%)}
+.se{width:clamp(325px,53vw,920px);aspect-ratio:1;right:0;bottom:0;transform:translate(49%,53%)}
+.east{width:clamp(90px,14vw,220px);aspect-ratio:1;right:10%;top:28%;background:linear-gradient(160deg,var(--light),var(--glow))}
+.sw{width:clamp(155px,22vw,360px);aspect-ratio:1;bottom:0;left:0;transform:translate(-40%,50%)}
+svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+button,input{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+button{border:0;padding:0;background:none}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.theme,.mark,.field{background:var(--surface);box-shadow:var(--lift)}
+.theme{position:absolute;right:max(22px,env(safe-area-inset-right));top:calc(22px + env(safe-area-inset-top));width:48px;height:48px;border-radius:16px;display:grid;place-items:center}
+[data-theme=dark] .moon,html:not([data-theme=dark]) .sun{display:none}
+.login-shell{width:min(100%,396px);min-width:0;text-align:center}
+.mark{display:grid;place-items:center;margin:0 auto clamp(18px,3vh,30px);width:clamp(108px,18vh,166px);aspect-ratio:1;border-radius:33%;
+  box-shadow:var(--lift),0 26px 38px -17px #4676c854}
+.mark svg{width:72%;height:72%;stroke:none;filter:drop-shadow(0 7px 5px #114eab59)}
+h1{margin:0;font-size:clamp(32px,5.4vh,42px);line-height:1.12;letter-spacing:-.05em;font-weight:760}
+.subtitle{font-size:15px;letter-spacing:.13em;color:var(--muted);margin:10px 0 clamp(24px,4vh,36px)}
+.field{position:relative;border-radius:19px;text-align:left;margin-top:16px;color:var(--muted)}
+.field>svg{position:absolute;top:19px;left:20px;pointer-events:none}
+.field input{width:100%;height:62px;padding:20px 54px 4px;background:transparent;border:0;border-radius:inherit;outline:0;color:var(--ink)}
+.field label{position:absolute;left:54px;top:19px;pointer-events:none;transition:transform .18s;transform-origin:left top}
+.field:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.field:focus-within label,.field:has(input:valid) label,.field:has(input:autofill) label{transform:translateY(-12px) scale(.75)}
+.password-toggle{position:absolute;right:6px;top:7px;height:48px;width:48px;border-radius:14px;display:grid;place-items:center}
+.password-toggle[aria-pressed=true] .slash{display:none}
+.error,.field-error,.notice{margin:14px 0;padding:12px 15px;text-align:left;font-size:14px;border-radius:14px;background:var(--surface)}
+.error,.field-error{background:#fff1ef;color:#912428}
+details{margin:19px 0 21px;color:var(--muted);font-size:14px}
+summary{list-style:none;color:var(--blue);font-weight:600;width:fit-content;margin-left:auto}
+summary::-webkit-details-marker{display:none}
+details p{margin:10px 0;text-align:left}
+.submit{display:grid;place-items:center;position:relative;min-height:62px;width:100%;border-radius:40px;
+  background:linear-gradient(155deg,#269cff 0%,#1064ef 32%,#143ccd 86%,#4265fb);
+  color:white;font-weight:700;font-size:19px;letter-spacing:-.02em;
+  box-shadow:inset 1px 2px 4px #ffffff87,inset 0 -2px 5px #81acff85,0 13px 24px -7px #1d59ed8c;
+  transition:transform .18s,filter .18s}
+.submit svg{position:absolute;right:13px;width:38px;height:38px;padding:8px;border-radius:50%;background:#ffffff24;transition:transform .2s}
+@media(hover:hover){.submit:hover{transform:translateY(-2px);filter:brightness(1.06)}.submit:hover svg{transform:translateX(3px)}summary:hover{text-decoration:underline}}
+.submit:active{transform:translateY(1px)}
+.submit:disabled{cursor:wait;opacity:.82}
+footer{margin-top:clamp(26px,5vh,48px);font-size:12px;letter-spacing:.04em;color:var(--muted)}
+@media(max-width:760px){
+  .east{right:-44px;top:17%}.nw{transform:translate(-59%,-56%)}.se{transform:translate(67%,67%)}
+  .sw{transform:translate(-45%,60%)}.theme{width:44px;height:44px;right:16px;top:calc(16px + env(safe-area-inset-top))}
+  .mark{width:clamp(106px,33vw,148px)}
+}
+@media(max-height:680px){
+  .mark{width:84px;margin-bottom:14px}.subtitle{margin:6px 0 20px}footer{margin-top:23px}
+  .east{display:none}.field{margin-top:12px}details{margin:15px 0}
+}
+@media(max-width:380px){.subtitle{letter-spacing:.07em}.east{right:-65px}.nw{transform:translate(-68%,-63%)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-body{background:radial-gradient(ellipse at 12% 12%,#d2e4fa 0,transparent 55%),radial-gradient(ellipse at 88% 88%,#c7dcf5 0,transparent 55%),#e8f0f8;color:#172d46}.brand-icon{background:#2463c4;box-shadow:4px 5px 14px #7895b540}.login-card{background:linear-gradient(145deg,#f5f9fe,#eaf2fb);border:1px solid #fff;box-shadow:12px 14px 35px #7895b533,-6px -6px 20px #ffffffa0}.input-wrap>i{color:#506780}input:not([type=hidden]){background:#f7faff;border-color:#c6d6e8;color:#172d46}input:focus{border-color:#5285d2;box-shadow:0 0 0 3px #3478e525}.submit{background:#2463c4;box-shadow:0 4px 12px #2463c426}.submit:hover{background:#1b50a5}.password-toggle:hover{background:#dce9fa}button:focus-visible{outline-color:#2463c4}footer,footer strong{color:#506780}
 </style>
 </head>
 <body>
+<div class="scenery" aria-hidden="true"><div class="orb ring nw"></div><div class="orb east"></div><div class="orb ring sw"></div><div class="orb ring se"></div></div>
+<button type="button" class="theme" aria-label="Dark mode" aria-pressed="false" hidden>
+  <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 15A9.5 9.5 0 0 1 9 3a9.5 9.5 0 1 0 12 12Z"/></svg>
+  <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+</button>
 <main class="login-shell">
-<div class="brand"><span class="brand-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span>Smart Property Manager</div>
-<section class="login-card" aria-labelledby="login-title">
-<h1 id="login-title">Sign in</h1>
-{% if request.GET.expired %}<p role="status">Your session ended. Sign in again and check your records before retrying.</p>{% endif %}
+<div class="mark" aria-hidden="true">
+  <svg viewBox="0 0 112 112">
+    <defs>
+      <linearGradient id="front" x2=".6" y2="1"><stop stop-color="#7feaff"/><stop offset=".45" stop-color="#2382ff"/><stop offset="1" stop-color="#003cc8"/></linearGradient>
+      <linearGradient id="side" x2=".25" y2="1"><stop stop-color="#2752ef"/><stop offset=".8" stop-color="#061f9b"/><stop offset="1" stop-color="#0959ff"/></linearGradient>
+      <linearGradient id="roof" x2=".9" y2=".6"><stop stop-color="white"/><stop offset=".5" stop-color="#8ad5ff"/><stop offset="1" stop-color="#2762fb"/></linearGradient>
+    </defs>
+    <path fill="url(#side)" d="M53 15 98 48v36q0 4-5 6L69 101 46 78Z"/>
+    <path fill="url(#front)" d="M13 51 42 20 72 52v42q0 8-8 7L48 98V72l-14-2v26l-15-3q-6-1-6-8Z"/>
+    <path fill="url(#roof)" d="m6 51 32-39q2-3 7-3l19 1q4 0 7 3l35 32q3 4-2 6L75 62 42 24 14 59q-2 2-5 0l-3-3q-2-2 0-5Z"/>
+    <path fill="url(#side)" d="M42 24 75 62 75 55 42 17 6 53q0 3 5 7l3-1Z"/>
+    <path fill="#c5f6ff" d="m80 68 6-3v11l-6 3Zm10-5 5-2v11l-5 2Z"/>
+  </svg>
+</div>
+<h1>Welcome back</h1>
+<p class="subtitle">Smart Property Manager</p>
+{% if request.GET.expired %}<p class="notice" role="status">Your session ended. Sign in again and check your records before retrying.</p>{% endif %}
 {% if form.non_field_errors %}<div class="error" role="alert">{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>{% endif %}
 <form method="post" id="login-form">
 {% csrf_token %}
 {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 {% for field in form %}
-<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>
-<div class="input-wrap"><i class="bi {% if field.name == 'password' %}bi-lock{% else %}bi-person{% endif %}" aria-hidden="true"></i>{{ field }}
-{% if field.name == 'password' %}<button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" hidden><i class="bi bi-eye" aria-hidden="true"></i></button>{% endif %}</div>
-{% for error in field.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}</div>
+<div class="field">
+  <svg viewBox="0 0 24 24" aria-hidden="true">{% if field.name == 'password' %}<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>{% else %}<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z"/>{% endif %}</svg>
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {{ field }}
+  {% if field.name == 'password' %}
+  <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="m3 3 18 18"/></svg>
+  </button>
+  {% endif %}
+</div>
+{% for error in field.errors %}<div class="field-error" role="alert" id="{{ field.id_for_label }}_error">{{ error }}</div>{% endfor %}
 {% endfor %}
-<button class="submit" type="submit"><span>Sign in</span><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+<details><summary>Forgot password?</summary><p>Contact your property manager or system administrator to reset your password. Never share your password or payment PIN.</p></details>
+<button class="submit" type="submit"><span>Sign in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
 </form>
-</section>
 <button hidden type="button" data-app-install class="install-link">Install app</button>
 <footer>Powered by <strong>Tafiti Automate</strong></footer>
 </main>
 <script>
-(()=>{const password=document.querySelector('input[type=password]'),toggle=document.querySelector('.password-toggle'),form=document.getElementById('login-form'),submit=form.querySelector('.submit');if(password&&toggle){toggle.hidden=false;toggle.onclick=()=>{const show=password.type==='password';password.type=show?'text':'password';toggle.setAttribute('aria-pressed',String(show));toggle.setAttribute('aria-label',show?'Hide password':'Show password');toggle.firstElementChild.className=show?'bi bi-eye-slash':'bi bi-eye'}}form.addEventListener('submit',()=>{submit.disabled=true;submit.querySelector('span').textContent='Signing in…'});window.addEventListener('pageshow',()=>{submit.disabled=false;submit.querySelector('span').textContent='Sign in'});window.addEventListener('beforeinstallprompt',e=>e.preventDefault());})();
+const theme = document.querySelector('.theme');
+function applyTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  theme.setAttribute('aria-pressed', String(dark));
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0e1b36' : '#e2ebfa';
+}
+applyTheme(document.documentElement.dataset.theme === 'dark');
+theme.hidden = false;
+theme.onclick = () => {
+  applyTheme(document.documentElement.dataset.theme !== 'dark');
+  try { localStorage.setItem('spm-login-theme', document.documentElement.dataset.theme); } catch {}
+};
+const password = document.querySelector('input[type=password]');
+const toggle = document.querySelector('.password-toggle');
+function reveal(show) {
+  password.type = show ? 'text' : 'password';
+  toggle.setAttribute('aria-pressed', String(show));
+  toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+}
+toggle.hidden = false;
+toggle.onclick = () => reveal(password.type === 'password');
+const form = document.getElementById('login-form');
+const submit = form.querySelector('.submit');
+function busy(active) {
+  submit.disabled = active;
+  submit.querySelector('span').textContent = active ? 'Signing in…' : 'Sign in';
+}
+form.addEventListener('submit', () => {reveal(false); busy(true)});
+window.addEventListener('pageshow', () => {reveal(false); busy(false)});
 </script>
 {% include 'core/pwa_script.html' %}
 </body></html>
