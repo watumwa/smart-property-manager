@@ -52,6 +52,7 @@ class PortalBoundary:
             "inspection-photo",
             "payment-receipt",
             "inbox",
+            "notification-reminders",
             "tenancy-statement",
             "mobile-start",
             "portal-sms",
@@ -272,13 +273,17 @@ def inbox(request):
     if getattr(request, "collector", False):
         raise PermissionDenied
     if request.portal:
-        notes = request.user.rental_notices.filter(read_at=None)
-        if "note" in request.POST:
-            note_id = request.POST["note"]
-            if not note_id.isascii() or not note_id.isdigit() or len(note_id) > 18:
-                raise PermissionDenied
-            notes = notes.filter(pk=note_id)
-        notes.update(read_at=timezone.now())
+        from acknowledgements.views import acknowledge, ready, token
+
+        note_id = request.POST.get("note", "")
+        if not note_id.isascii() or not note_id.isdigit() or len(note_id) > 18:
+            raise PermissionDenied
+        note = request.user.rental_notices.filter(pk=note_id, read_at=None).first()
+        if note:
+            if ready():
+                acknowledge(request, token("new", note))
+            else:
+                request.user.rental_notices.filter(pk=note_id, read_at=None).update(read_at=timezone.now())
         return redirect("inbox")
     repairs = MaintenanceRequest.objects.filter(
         property__in=visible_properties(request.user), tenancy__isnull=False

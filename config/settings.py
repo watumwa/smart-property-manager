@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "core",
     "accounts",
+    "acknowledgements",
     "properties",
     "tenants",
     "movein",
@@ -196,3 +197,4 @@ if PRODUCTION:
 # Docker collects assets before Northflank injects runtime database credentials.
 if PRODUCTION or os.getenv("BUILD_STATIC_MANIFEST") == "1":
     STORAGES = {"default":{"BACKEND":"django.core.files.storage.FileSystemStorage"},"staticfiles":{"BACKEND":"whitenoise.storage.CompressedManifestStaticFilesStorage"}}
+

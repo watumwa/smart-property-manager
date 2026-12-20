@@ -56,12 +56,12 @@ class InactivityMiddleware:
         now = int(time.time())
         if last is not None and now >= last + seconds:
             logout(request)
-            if name in {"session-idle", "collector-session", "cash-sync"}:
+            if name in {"session-idle", "collector-session", "cash-sync", "notification-reminders"}:
                 return JsonResponse({"active": False}, status=401)
             return redirect(reverse("login") + "?expired=1")
 
         # Asset loads, polling, automatic retries and background sync are passive.
-        passive = name in {"collector-session", "session-idle", "cash-sync", "health-live", "health-ready"} or name.startswith("pwa-")
+        passive = name in {"collector-session", "session-idle", "cash-sync", "health-live", "health-ready", "notification-reminders"} or name.startswith("pwa-")
         navigation = (
             request.method == "GET"
             and request.headers.get("Sec-Fetch-Mode", "navigate") == "navigate"

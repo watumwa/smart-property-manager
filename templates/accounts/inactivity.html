@@ -108,4 +108,5 @@
   setInterval(tick, 1000);
 })();
 </script>
+{% if not request.portal.must_change %}{% include "accounts/reminders.html" %}{% endif %}
 {% endif %}

@@ -19,7 +19,7 @@
 <div class="alert-centre" id="alerts">
 <div class="alert-line">
   <div><h1 class="spm-page-title">Notification centre</h1><small>{{ unread }} {% if request.portal %}unread{% else %}open{% endif %} · Grouped by category</small></div>
-  {% if request.portal and unread %}<form method="post">{% csrf_token %}<button>Mark all as read</button></form>{% endif %}
+
 </div>
 <nav aria-label="Categories">
   <a href="{% querystring category=None page=None %}" {% if not category %}aria-current="page"{% endif %}>All</a>
@@ -32,11 +32,18 @@
 </form>
 {% for key,row in items %}
 <article>
+  {% if not request.portal and row.ack_token %}
+  <div class="alert-line">
+  {% if row.ack_time %}<small>Read {{ row.ack_time|date:"j M Y H:i" }} · Still open</small>
+  {% else %}<form method="post" data-read-token="{{ row.ack_token }}" action="{% url 'notification-reminders' %}?user={{ request.user.pk }}">{% csrf_token %}
+  <input type="hidden" name="inbox" value="1"><input type="hidden" name="token" value="{{ row.ack_token }}"><button>Mark as read</button></form>{% endif %}
+  </div>
+  {% endif %}
   {% if request.portal %}
     <small>{% if not row.read_at %}New · {% endif %}{{ row.created_at|date:"d M Y · H:i" }}</small>
     <p>{{ row.message }}</p>
     <div class="alert-line"><a href="/portal/">My rental</a>
-    {% if not row.read_at %}<form method="post">{% csrf_token %}<button name="note" value="{{ row.pk }}">Mark as read</button></form>{% endif %}</div>
+    {% if not row.read_at %}<form method="post" data-read-token="{{ row.ack_token }}">{% csrf_token %}<button name="note" value="{{ row.pk }}">Mark as read</button></form>{% endif %}</div>
   {% elif key == "cash" or key == "variance" %}
     <small>{{ row.created_at|date:"d M Y · H:i" }} · {{ row.collector }}</small>
     <h2>Handover #{{ row.pk }} · {% if key == "variance" %}Difference UGX {{ row.discrepancy|report_value }}{% else %}Awaiting confirmation{% endif %}</h2>

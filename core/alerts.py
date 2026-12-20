@@ -155,6 +155,9 @@ def inbox_context(request):
         offset = 0
         if len(rows) == 20:
             break
+    from acknowledgements.views import attach
+
+    attach(request, rows)
     return dict(
         tabs=tabs, category=current, q=q, page=page, items=rows, manager=is_manager(request.user)
     )

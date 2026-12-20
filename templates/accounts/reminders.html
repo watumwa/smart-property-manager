@@ -1,0 +1,178 @@
+<dialog id="notice-review" aria-labelledby="notice-title" aria-describedby="notice-help">
+  <h2 id="notice-title">Unread notifications</h2>
+  <p id="notice-help"></p>
+  <div id="notice-list" tabindex="0" aria-label="Notifications"></div>
+  <small id="notice-scroll" hidden>Scroll through all the notices to acknowledge them.</small>
+  <p role="status" id="notice-error"></p>
+  <div class="notice-buttons">
+    <button type="button" id="notice-later">Remind me in 5 minutes</button>
+    <button type="button" id="notice-ack">Acknowledge</button>
+  </div>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+</dialog>
+<style>
+#notice-review{margin:auto;box-sizing:border-box;width:min(510px,94vw);max-height:90dvh;border:1px solid #dce2e6;border-radius:18px;background:#fafcfc;color:#202b36;padding:clamp(14px,4vw,24px);font:15px/1.5 system-ui,sans-serif;overflow:auto;box-shadow:0 18px 54px #202b3626}
+#notice-review::backdrop{background:#202b3680;backdrop-filter:blur(3px)}
+#notice-review h2{margin:0;font:700 21px/1.3 system-ui;color:#202b36}
+#notice-review p{font-size:14px;color:#52616b;margin:8px 0 14px}
+#notice-review #notice-error{color:#962f28}
+#notice-error:empty{display:none}
+#notice-list{max-height:43dvh;overflow:auto;overscroll-behavior:contain;margin-bottom:16px}
+#notice-list:focus-visible{outline:2px solid #527e73;outline-offset:2px}
+#notice-scroll:not([hidden]){display:block;color:#52616b;margin-bottom:10px}
+#notice-review article{padding:12px;background:white;border:1px solid #dce2e6;border-radius:12px;margin-bottom:6px;overflow-wrap:anywhere;white-space:pre-line}
+#notice-review strong{display:block;font-size:13px;color:#346353;margin-bottom:6px}
+#notice-review strong[data-level=Critical]{color:#962f28}
+#notice-review strong[data-level=Important]{color:#805110}
+#notice-review .notice-buttons{display:flex;gap:8px;flex-wrap:wrap}
+#notice-review button{flex:auto;margin:0;border-radius:10px;border:1px solid #cbd4da;background:white;color:#34495b;font:600 14px system-ui;padding:11px;min-height:44px;cursor:pointer}
+#notice-review button[hidden]{display:none}
+#notice-review #notice-ack{background:#34495b;color:white}
+#notice-review form{text-align:center;margin:6px 0 0}
+#notice-review form button{background:transparent;border:none;font-weight:500}
+#notice-review button:disabled{opacity:.6}
+@media print{#notice-review{display:none!important}}
+</style>
+<script>
+(() => {
+  const modal=document.getElementById('notice-review');
+  const idle=document.getElementById('idle-warning');
+  const list=document.getElementById('notice-list');
+  const help=document.getElementById('notice-help');
+  const error=document.getElementById('notice-error');
+  const later=document.getElementById('notice-later');
+  const ack=document.getElementById('notice-ack');
+  const user='{{ request.user.pk }}';
+  const url="{% url 'notification-reminders' %}?user="+user;
+  const storageKey='spm.notice.snooze.'+user;
+  const channel='BroadcastChannel' in window ? new BroadcastChannel('spm.notice.'+user) : null;
+  let timer, busy=false, required=false, shown=[], snooze=0;
+  function schedule(ms) {
+    clearTimeout(timer);
+    timer=setTimeout(()=>sync(),ms);
+  }
+  function snoozedUntil() {
+    try { return Number(localStorage.getItem(storageKey)) || snooze; }
+    catch { return snooze; }
+  }
+  function dismiss() {
+    if(required || busy) return;
+    snooze=Date.now()+300000;
+    try { localStorage.setItem(storageKey,String(snooze)); } catch {}
+    modal.close();
+    schedule(30000);
+  }
+  function updateButton() {
+    const unreadBelow=list.scrollHeight-list.scrollTop-list.clientHeight>3;
+    ack.disabled=busy || unreadBelow;
+    document.getElementById('notice-scroll').hidden=!unreadBelow;
+  }
+  list.addEventListener('scroll',updateButton);
+  window.addEventListener('resize',updateButton);
+  function display(data) {
+    if(Number.isInteger(data.unread)){
+      const bell=document.querySelector('a[href="/inbox/"][aria-label^="Notifications"]');
+      if(bell){
+        bell.setAttribute('aria-label','Notifications, '+data.unread+' new');
+        let badge=bell.querySelector('.badge');
+        if(!badge && data.unread){
+          badge=document.createElement('span');
+          badge.className='badge rounded-pill text-bg-danger position-absolute top-0 start-100 translate-middle';
+          bell.append(badge);
+        }
+        if(badge){badge.textContent=data.unread;badge.hidden=!data.unread;}
+      }
+      const link=document.querySelector('.focus-strip a[href="/inbox/"]');
+      if(link) link.textContent=data.unread+' unread notification'+(data.unread===1?'':'s');
+    }
+    required=data.mandatory;
+    const wait=required ? 0 : snoozedUntil()-Date.now();
+    const next=data.next*1000;
+    schedule(wait>0 ? Math.min(next,wait) : next);
+    if(!data.items.length || wait>0) {
+      if(modal.open) modal.close();
+      shown=[];
+      return;
+    }
+    later.hidden=required;
+    help.textContent=required ? 'Read and acknowledge these notices to continue. This does not approve or settle any transaction.' :
+      'Review these notices now or get another reminder in five minutes.';
+    const tokens=data.items.map(item=>item.token);
+    if(JSON.stringify(shown)!==JSON.stringify(tokens)){
+      shown=tokens;
+      list.replaceChildren();
+      for(const item of data.items){
+        const card=document.createElement('article');
+        const title=document.createElement('strong');
+        title.dataset.level=item.priority;
+        title.textContent=item.priority+' · '+item.title;
+        card.append(title,document.createTextNode(item.message));
+        list.append(card);
+      }
+      list.scrollTop=0;
+      ack.textContent=shown.length===1 ? 'I have read this' : 'I have read these '+shown.length+' notices';
+    }
+    if(!modal.open && !idle.open && !document.hidden){
+      modal.showModal();
+      list.focus();
+    }
+  }
+  async function sync(confirm=false) {
+    if(busy || document.documentElement.hasAttribute('data-session-ended')) return;
+    if(!confirm && (document.hidden || idle.open)) return schedule(5000);
+    if(confirm && ack.disabled) return;
+    if(!navigator.onLine){
+      if(modal.open) error.textContent='Reconnect to save your acknowledgement.';
+      return schedule(10000);
+    }
+    busy=true;
+    const controller=new AbortController();
+    const abort=setTimeout(()=>controller.abort(),10000);
+    const options={credentials:'same-origin',cache:'no-store',redirect:'manual',signal:controller.signal};
+    if(confirm){
+      ack.disabled=true;
+      options.method='POST';
+      options.body=new URLSearchParams({csrfmiddlewaretoken:'{{ csrf_token }}'});
+      for(const token of shown) options.body.append('token',token);
+    }
+    try {
+      const res=await fetch(url,options);
+      if(res.status===409) return schedule(100);
+      if(!res.ok) throw Error();
+      const data=await res.json();
+      if(data.user!==user) throw Error();
+      error.textContent='';
+      display(data);
+      if(confirm){
+        channel?.postMessage('read');
+        if(document.getElementById('alerts') && !data.items.length && !document.querySelector('#alerts form:focus-within')){
+          for(const item of document.querySelectorAll('#alerts [data-read-token]')){
+            if(options.body.getAll('token').includes(item.dataset.readToken)){
+              const message=document.createElement('small');
+              message.textContent=Number.isInteger(data.unread)?'Read':'Read · Still open';
+              item.replaceWith(message);
+            }
+          }
+        }
+      }
+    } catch {
+      if(modal.open) error.textContent='Unable to check notifications. Reconnect and try again.';
+      schedule(10000);
+    } finally {
+      clearTimeout(abort);
+      busy=false;
+      updateButton();
+    }
+  }
+  modal.addEventListener('cancel',event=>{event.preventDefault();dismiss()});
+  later.onclick=dismiss;
+  ack.onclick=()=>sync(true);
+  idle.addEventListener('close',()=>sync());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+  window.addEventListener('online',()=>sync());
+  window.addEventListener('pageshow',e=>{if(e.persisted)sync()});
+  window.addEventListener('storage',e=>{if(e.key===storageKey)sync()});
+  if(channel) channel.onmessage=()=>sync();
+  sync();
+})();
+</script>
