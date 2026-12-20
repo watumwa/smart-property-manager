@@ -1,5 +1,11 @@
-<div class="pwa-status no-print" style="position:fixed;top:0;left:0;right:0;z-index:1090;text-align:center;background:#fff3cd;color:#664d03;padding:6px;font-size:.85rem" role="status" hidden id="connection-status">Offline — reconnect before submitting payments or changes.</div>
-<div id="pwa-actions" hidden class="no-print" style="position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:1032;background:white;color:#10243e;border:1px solid #dfe6ee;border-radius:12px;padding:12px;box-shadow:0 6px 24px #10243e20;max-width:calc(100vw - 32px)">
+<style>
+#pwa-actions button,.login-shell .install-link{min-height:44px;border:1px solid #d3e0ee;border-radius:10px;background:#fff;padding:8px 14px;font:inherit;color:#18478c;cursor:pointer}
+.login-shell .install-link{margin:14px auto 0;display:block}
+[data-app-install][hidden],#pwa-actions[hidden],#pwa-actions button[hidden]{display:none!important}
+@media print{#pwa-actions,[data-app-install],#connection-status{display:none!important}}
+</style>
+<div class="pwa-status no-print" style="position:fixed;top:0;left:0;right:0;z-index:1090;text-align:center;background:#fff3cd;color:#664d03;padding:calc(6px + env(safe-area-inset-top)) 6px 6px;font-size:.85rem" role="status" hidden id="connection-status">Offline — reconnect before submitting payments or changes.</div>
+<div id="pwa-actions" hidden class="no-print" style="position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:1046;background:white;color:#10243e;border:1px solid #dfe6ee;border-radius:12px;padding:12px;box-shadow:0 6px 24px #10243e20;max-width:calc(100vw - 32px)">
 <button id="pwa-install" hidden type="button" class="btn btn-primary btn-sm">Install app</button>
 <button id="pwa-update" hidden type="button" class="btn btn-primary btn-sm">Update available</button>
 <button id="pwa-dismiss" type="button" class="btn btn-light btn-sm">Later</button>
@@ -8,11 +14,40 @@
 (()=>{const status=document.getElementById('connection-status');const sync=()=>{status.hidden=navigator.onLine};window.addEventListener('online',sync);window.addEventListener('offline',sync);sync();
 const panel=document.getElementById('pwa-actions'), install=document.getElementById('pwa-install'), update=document.getElementById('pwa-update'), help=document.getElementById('pwa-help');
 let promptEvent;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;install.hidden=false;panel.hidden=false});
-install.onclick=async()=>{if(!promptEvent)return;await promptEvent.prompt();promptEvent=null;install.hidden=true;panel.hidden=update.hidden};
+const links=document.querySelectorAll('[data-app-install]');
+const installed=navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches;
+const ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+function showLinks(visible){
+ links.forEach(button=>button.hidden=!visible);
+}
+links.forEach(button=>button.onclick=()=>{
+ if(promptEvent)install.click();
+ else{help.hidden=false;panel.hidden=false}
+});
+if(!installed&&ios&&window.isSecureContext)showLinks(true);
+{% if not request.collector %}
+document.addEventListener('submit',event=>{
+ if(navigator.onLine!==false||event.target.method!=='post')return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ const form=event.target;
+ if(!form.querySelector('[data-reconnect]')){
+   const warning=document.createElement('p');
+   warning.dataset.reconnect='';
+   warning.setAttribute('role','alert');
+   warning.textContent='No changes submitted. Reconnect and try again.';
+   warning.style.color='#9a3412';
+   form.prepend(warning);
+   warning.scrollIntoView({block:'nearest'});
+ }
+},true);
+window.addEventListener('online',()=>document.querySelectorAll('[data-reconnect]').forEach(el=>el.remove()));
+{% endif %}
+window.addEventListener('beforeinstallprompt',e=>{if(installed)return;e.preventDefault();promptEvent=e;install.hidden=false;showLinks(true);if(!links.length)panel.hidden=false});
+install.onclick=async()=>{if(!promptEvent)return;const offer=promptEvent;promptEvent=null;try{await offer.prompt()}finally{showLinks(false);install.hidden=true;panel.hidden=update.hidden}};
 document.getElementById('pwa-dismiss').onclick=()=>{panel.hidden=true};
-window.addEventListener('appinstalled',()=>{install.hidden=true;panel.hidden=update.hidden});
-if(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone&&!sessionStorage.getItem('spm-ios-tip')){help.hidden=false;panel.hidden=false;sessionStorage.setItem('spm-ios-tip','1')}
+window.addEventListener('appinstalled',()=>{showLinks(false);install.hidden=true;panel.hidden=update.hidden});
+if(ios&&!installed&&!links.length&&window.isSecureContext){help.hidden=false;panel.hidden=false}
 if('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/service-worker.js').then(reg=>{
  const offer=()=>{if(reg.waiting&&navigator.serviceWorker.controller){update.hidden=false;panel.hidden=false}};
  offer();reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',offer)});

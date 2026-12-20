@@ -2,11 +2,11 @@
 {% block title %}Dashboard · Smart Property Manager{% endblock %}
 {% load rental %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div class="dashboard-title d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
   <div>
     <div class="spm-eyebrow">{% if request.user.is_superuser %}Administrator{% elif manager %}Property manager{% else %}Property staff{% endif %} · Overview</div>
     <h1 class="spm-page-title">Rental overview</h1>
-    <p class="spm-subtitle">{{ month|date:"F Y" }} through {{ month|date:"d M" }} · All amounts in UGX</p>
+    <p class="spm-subtitle">Month to {{ month|date:"d M Y" }} · UGX</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
     {% if manager %}<a href="/tenants/new/" class="btn btn-light border"><i class="bi bi-person-plus me-2"></i>Register move-in</a>{% endif %}
@@ -14,7 +14,32 @@
   </div>
 </div>
 
-<section class="focus-strip mb-3">
+{% if review %}
+<a href="{{ review.3 }}" class="review-next no-print mb-3">
+  <span class="review-count">{{ review.0 }}</span>
+  <span><strong>{{ review.1 }}</strong><small>{{ review.2 }}</small></span>
+  <i class="bi bi-chevron-right" aria-hidden="true"></i>
+</a>
+{% endif %}
+<section class="portal-summary mb-3">
+  <div><div>Verified payments this month</div><strong class="fs-2">{{ received|report_value }}</strong><div class="small">Rent {{ rent_received|report_value }} · Fees {{ fees_received|report_value }} · Credit {{ credit|report_value }} · Refunded {{ refunded|report_value }}</div></div>
+  <div style="min-width:min(290px,100%)">Rent paid against this month’s bills
+  <div class="fs-3 fw-bold">{% if rate != None %}{{ rate }}%{% else %}No bills due{% endif %}</div>
+  <div class="progress my-2" style="height:7px"><div class="progress-bar" style="background:#527e73;width:{{ rate|default:0 }}%"></div></div>
+  <div class="small">{{ covered|report_value }} of {{ billed|report_value }} due through today</div></div>
+</section>
+<div class="row g-3 mb-4 dashboard-stats">
+<div class="col-md-4"><a href="/collections/" class="spm-card spm-stat d-block text-reset text-decoration-none">
+<div class="spm-stat-label"><i class="bi bi-wallet2 me-2"></i>Outstanding through today</div><div class="spm-stat-value">{{ outstanding|report_value }}</div>
+<div class="small text-secondary mt-2">Includes {{ late_fee_outstanding|report_value }} unpaid penalties</div></a></div>
+<div class="col-md-4"><a href="/reports/?report=arrears" class="spm-card spm-stat d-block text-reset text-decoration-none">
+<div class="spm-stat-label"><i class="bi bi-clock-history me-2"></i>Overdue rent and penalties</div><div class="spm-stat-value text-danger">{{ arrears|report_value }}</div>
+<div class="small text-secondary mt-2">{{ overdue_count }} overdue bill{{ overdue_count|pluralize }} across all months</div></a></div>
+<div class="col-md-4"><a href="/reports/?report=occupancy" class="spm-card spm-stat d-block text-reset text-decoration-none">
+<div class="spm-stat-label"><i class="bi bi-buildings me-2"></i>Occupied units</div><div class="spm-stat-value">{{ occupied_count }} / {{ unit_count }}</div>
+<div class="small text-secondary mt-2">{{ vacant }} vacant · {{ property_count }} properties · {{ tenant_count }} tenants</div></a></div>
+</div>
+<section class="focus-strip dashboard-links mb-3">
   <a href="/inbox/"><strong>{{ unread|default:0 }}</strong> Open alerts</a>
   <a href="/insights/?report=ending"><strong>{{ expiring|length }}</strong> Expiring within 30 days</a>
   {% if manager %}<a href="/insights/?report=profit">Property profitability →</a>
@@ -27,24 +52,6 @@
 <a class="spm-card" href="/arrears/"><i class="bi bi-clock-history"></i>Arrears</a>
 <a class="spm-card" href="/reports/"><i class="bi bi-bar-chart-line"></i>Reports</a>
 </nav>
-<section class="portal-summary mb-3">
-  <div><div>Verified payments this month</div><strong class="fs-2">{{ received|report_value }}</strong><div class="small">Rent {{ rent_received|report_value }} · Fees {{ fees_received|report_value }} · Credit {{ credit|report_value }} · Refunded {{ refunded|report_value }}</div></div>
-  <div style="min-width:min(290px,100%)">Rent paid against this month’s bills
-  <div class="fs-3 fw-bold">{% if rate != None %}{{ rate }}%{% else %}No bills due{% endif %}</div>
-  <div class="progress my-2" style="height:7px"><div class="progress-bar" style="background:#527e73;width:{{ rate|default:0 }}%"></div></div>
-  <div class="small">{{ covered|report_value }} of {{ billed|report_value }} due through today</div></div>
-</section>
-<div class="row g-3 mb-4">
-<div class="col-md-4"><a href="/collections/" class="spm-card spm-stat d-block text-reset text-decoration-none">
-<div class="spm-stat-label"><i class="bi bi-wallet2 me-2"></i>Outstanding through today</div><div class="spm-stat-value">{{ outstanding|report_value }}</div>
-<div class="small text-secondary mt-2">Includes {{ late_fee_outstanding|report_value }} unpaid penalties</div></a></div>
-<div class="col-md-4"><a href="/reports/?report=arrears" class="spm-card spm-stat d-block text-reset text-decoration-none">
-<div class="spm-stat-label"><i class="bi bi-clock-history me-2"></i>Overdue rent and penalties</div><div class="spm-stat-value text-danger">{{ arrears|report_value }}</div>
-<div class="small text-secondary mt-2">{{ overdue_count }} overdue bill{{ overdue_count|pluralize }} across all months</div></a></div>
-<div class="col-md-4"><a href="/reports/?report=occupancy" class="spm-card spm-stat d-block text-reset text-decoration-none">
-<div class="spm-stat-label"><i class="bi bi-buildings me-2"></i>Occupied units</div><div class="spm-stat-value">{{ occupied_count }} / {{ unit_count }}</div>
-<div class="small text-secondary mt-2">{{ vacant }} vacant · {{ property_count }} properties · {{ tenant_count }} tenants</div></a></div>
-</div>
 <div class="row g-3 mb-4">
 {% include "core/trend.html" %}
 </div><div class="row g-3 mb-4">

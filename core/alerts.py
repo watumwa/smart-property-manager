@@ -161,3 +161,23 @@ def inbox_context(request):
     return dict(
         tabs=tabs, category=current, q=q, page=page, items=rows, manager=is_manager(request.user)
     )
+
+
+def next_review(request, overdue_count):
+    """Suggest one scoped queue. Leave every financial decision to the user."""
+    totals = counts(request)
+    for key, label, explanation in (
+        ("variance", "Cash differences", "Compare expected and counted cash before closing a handover."),
+        ("mobile", "Mobile payments under review", "Check provider confirmation before requesting another payment."),
+        ("cash", "Cash handovers", "Count the cash and compare it with the collector’s records."),
+        ("payments", "Unverified payments", "Check pending receipts before following up on arrears."),
+        ("payouts", "Payout requests", "Review the landlord balance and supporting records."),
+        ("vacating", "Move-out notices", "Arrange inspections and check deposit balances."),
+        ("repairs", "Maintenance requests", "Check the priority and assign the next repair."),
+        ("expiry", "Expiring agreements", "Review renewals and planned move-outs."),
+    ):
+        if totals.get(key):
+            return (totals[key], label, explanation, "/inbox/?category=" + key)
+    if overdue_count:
+        return (overdue_count, "Overdue bills", "Check rent balances and grace dates before contacting tenants.", "/arrears/")
+    return None

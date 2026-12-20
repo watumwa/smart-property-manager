@@ -1,6 +1,8 @@
 <nav class="spm-bottom-nav" aria-label="Quick navigation">
 {% if request.portal %}
 <a href="/portal/" {% if request.path == '/portal/' %}aria-current="page"{% endif %}><i class="bi bi-house" aria-hidden="true"></i>My rental</a>
+<a href="/portal/#portal-payments"><i class="bi bi-receipt" aria-hidden="true"></i>Receipts</a>
+<a href="/portal/#portal-repairs"><i class="bi bi-tools" aria-hidden="true"></i>Repairs</a>
 <a href="/inbox/" {% if request.path == '/inbox/' %}aria-current="page"{% endif %}><i class="bi bi-bell" aria-hidden="true"></i>Alerts</a>
 {% else %}
 <a href="/" {% if request.path == '/' %}aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i>Home</a>

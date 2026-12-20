@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sign in · Smart Property Manager</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 {% include 'core/pwa_head.html' %}
@@ -40,9 +40,11 @@ body{background:radial-gradient(ellipse at 12% 12%,#d2e4fa 0,transparent 55%),ra
 <button class="submit" type="submit"><span>Sign in</span><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
 </form>
 </section>
+<button hidden type="button" data-app-install class="install-link">Install app</button>
 <footer>Powered by <strong>Tafiti Automate</strong></footer>
 </main>
 <script>
 (()=>{const password=document.querySelector('input[type=password]'),toggle=document.querySelector('.password-toggle'),form=document.getElementById('login-form'),submit=form.querySelector('.submit');if(password&&toggle){toggle.hidden=false;toggle.onclick=()=>{const show=password.type==='password';password.type=show?'text':'password';toggle.setAttribute('aria-pressed',String(show));toggle.setAttribute('aria-label',show?'Hide password':'Show password');toggle.firstElementChild.className=show?'bi bi-eye-slash':'bi bi-eye'}}form.addEventListener('submit',()=>{submit.disabled=true;submit.querySelector('span').textContent='Signing in…'});window.addEventListener('pageshow',()=>{submit.disabled=false;submit.querySelector('span').textContent='Sign in'});window.addEventListener('beforeinstallprompt',e=>e.preventDefault());})();
 </script>
+{% include 'core/pwa_script.html' %}
 </body></html>

@@ -116,7 +116,10 @@ class PortalTests(TestCase):
         reminders(self.today)
         self.assertContains(self.client.get("/inbox/"), "scheduled")
         self.assertEqual(self.user.rental_notices.count(), 1)
-        self.client.post("/inbox/")
+        note = self.user.rental_notices.get()
+        self.assertEqual(self.client.post("/inbox/").status_code, 403)
+        self.assertTrue(self.user.rental_notices.filter(read_at=None).exists())
+        self.assertRedirects(self.client.post("/inbox/", {"note": note.pk}), "/inbox/")
         self.assertFalse(self.user.rental_notices.filter(read_at=None).exists())
 
     def test_delete_and_edit(self):

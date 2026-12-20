@@ -84,3 +84,44 @@
  body.thermal-print .print-brand{display:none!important}
 }
 </style>
+<style>
+.review-next{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--spm-border);border-radius:14px;color:var(--spm-ink);padding:14px 18px;text-decoration:none}
+.review-next:hover{border-color:#87a7cd}
+.review-next small{display:block;color:#52657c;margin-top:2px}
+.review-next i{margin-left:auto}
+.review-count{background:#fff1d5;color:#804309;padding:8px;border-radius:12px;min-width:40px;text-align:center;font-weight:700}
+button.install-link{background:none;border:0;text-align:left}
+.spm-sidebar.offcanvas-lg{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+@media(max-width:991.98px){
+ .spm-topbar{height:calc(60px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+ .spm-topbar .btn{min-width:44px;min-height:44px}
+ .spm-topbar>.d-flex{gap:9px!important}
+ .spm-content{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
+ .spm-bottom-nav{padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right))}
+ .spm-bottom-nav a,.spm-bottom-nav button{padding-inline:1px;font-size:clamp(.62rem,2.8vw,.72rem)}
+ html{scroll-padding-top:calc(78px + env(safe-area-inset-top));scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+@media(max-width:767px){
+ .review-next{padding:12px;gap:10px;font-size:.89rem}
+ .review-next small{font-size:.8rem;line-height:1.4}
+ .dashboard-title>div:last-child{display:flex;flex:1 1 100%}
+ .dashboard-title .btn{flex:1;display:flex;align-items:center;justify-content:center;padding:8px 4px;font-size:.82rem}
+ .dashboard-stats{--bs-gutter-y:8px}
+ .dashboard-stats .spm-stat{display:grid!important;grid-template-columns:1fr auto;align-items:center;gap:5px 8px;padding:13px}
+ .dashboard-stats .spm-stat-value{font-size:1.1rem;margin:0}
+ .dashboard-stats .spm-stat .small{grid-column:1/-1;margin:0!important;font-size:.78rem}
+ .dashboard-stats .spm-stat-label{font-size:.79rem}
+ .dashboard-links a,.portal-links a{min-height:44px;padding:8px 10px}
+ .portal-links a[href="#portal-payments"],.portal-links a[href="#portal-repairs"]{display:none}
+ .portal-summary>div{max-width:100%;min-width:0!important}
+ .portal-summary>div:has(.progress){width:100%}
+ .mobile-records .text-nowrap{white-space:normal!important}
+ .mobile-records tfoot{display:block}
+ .mobile-records tfoot td:empty{display:none}
+}
+@media(max-width:420px){
+ .spm-topbar .btn{padding-inline:8px}
+ .dashboard-stats .spm-stat-label i{display:none}
+ .spm-content .d-flex.gap-2>.btn{max-width:100%}
+}
+</style>

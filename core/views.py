@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 from core.access import visible_properties
+from core.alerts import next_review
 from payments.models import Payment
 from properties.models import Unit
 from .projections import schedule
@@ -103,6 +104,7 @@ def dashboard(request):
     trend = receipt_trend(allowed_properties, today)
     context = {
         "trend": trend,
+        "review": next_review(request, len(books["arrears"].rows)),
         "peak": max(amount for _, amount in trend),
         "expiring": Tenancy.objects.filter(
             unit__property__in=allowed_properties,

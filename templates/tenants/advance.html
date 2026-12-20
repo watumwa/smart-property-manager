@@ -3,7 +3,7 @@
   <div class="row g-3 mb-2">
     <div class="col-sm"><small>Covered through</small><br><strong>{{ advance.through|date:"d M Y"|default:"No full period covered" }}</strong></div>
     <div class="col-sm"><small>Unused rent credit</small><br><strong>UGX {{ advance.credit|floatformat:"-2g" }}</strong></div>
-    {% if advance.due %}<div class="col-sm"><small>Uncovered rent due {{ advance.due|date:"d M Y" }}</small><br><strong>UGX {{ advance.remaining|floatformat:"-2g" }}</strong></div>{% endif %}
+    {% if advance.due %}<div class="col-sm"><small>{% if advance.projected %}Projected rent for{% else %}Uncovered rent due{% endif %} {{ advance.due|date:"d M Y" }}</small><br><strong>UGX {{ advance.remaining|floatformat:"-2g" }}</strong></div>{% endif %}
   </div>
   <p class="small text-secondary">Based on verified payments and current rental terms. Future coverage can change if rent changes. Fees and deposits are separate.</p>
   {% if advance.limited %}<p>Projection limited to 120 future periods.</p>{% endif %}

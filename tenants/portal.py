@@ -198,6 +198,7 @@ def home(request):
             credit=advance["credit"],
             held=held(lease),
             advance=advance,
+            today=today,
             due=advance["due"],
             payments=lease.payments.order_by("-pk"),
             mobile=MobileForm(initial={"phone": uganda(lease.tenant.phone)})

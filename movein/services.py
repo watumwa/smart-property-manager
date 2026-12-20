@@ -65,7 +65,7 @@ def coverage(lease):
             balance = values["amount"] - credit
             credit = max(ZERO, -balance)
         if balance > 0:
-            result.update(due=due, remaining=balance)
+            result.update(due=due, remaining=balance, projected=bill is None)
             break
         result["through"] = end
         month = next_month_date(month, 1)
