@@ -406,10 +406,18 @@ def _ensure_earlier_rent_charges(tenancy):
     """
     from rent.periods import missing
 
-    if tenancy.status != "ACTIVE" or not tenancy.start_date:
+    if tenancy.status != "ACTIVE" or not tenancy.start_date or not tenancy.recovery_from:
         return False
+    # Only fill gaps preceding an existing bill. The billing scheduler owns
+    # creation of later periods, and unused advance credit stays available.
+    latest = tenancy.rent_charges.order_by("-billing_month").first()
+    if latest is None:
+        return False
+    cutoff = min(timezone.localdate(), latest.billing_month)
     created = False
-    for month, values in list(missing(tenancy, timezone.localdate())):
+    for month, values in list(missing(tenancy, cutoff)):
+        if month >= latest.billing_month:
+            continue
         _, was_created = RentCharge.objects.get_or_create(
             tenancy=tenancy, billing_month=month, defaults=values
         )
