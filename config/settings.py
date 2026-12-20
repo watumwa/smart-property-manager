@@ -36,6 +36,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.inactivity.InactivityMiddleware",
     "tenants.portal.PortalBoundary",
     "accounts.boundary.CollectorBoundary",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -100,6 +101,14 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/accounts/login/"
 SESSION_COOKIE_HTTPONLY = True
+IDLE_MINUTES = {
+    role: int(os.getenv(f"IDLE_{role}_MINUTES", default))
+    for role, default in {
+        "ADMIN": 15, "MANAGER": 15, "STAFF": 20, "COLLECTOR": 10, "TENANT": 30,
+    }.items()
+}
+if min(IDLE_MINUTES.values()) <= 2:
+    raise ValueError("Inactivity limits must exceed the two-minute warning period.")
 CSRF_COOKIE_HTTPONLY = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"

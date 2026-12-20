@@ -83,7 +83,7 @@ for(const table of document.querySelectorAll('[data-records] table')){
 let pending,trigger,approved=false,dirty=false;
 document.addEventListener('input',e=>{if(e.target.closest('form[data-dirty]'))dirty=true});
 document.getElementById('entry-panel')?.addEventListener('close',()=>dirty=false);
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+window.addEventListener('beforeunload',e=>{if(dirty&&!document.documentElement.hasAttribute("data-session-ended")){e.preventDefault();e.returnValue=true}});
 document.querySelector('#review-cancel').onclick=()=>dialog.close();
 document.querySelector('#review-ok').onclick=()=>{
  dialog.close();approved=true;pending.requestSubmit(trigger||undefined);approved=false;

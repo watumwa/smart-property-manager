@@ -6,8 +6,6 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-COLLECTOR_TIMEOUT = 30 * 60
-
 
 def is_collector(user):
     return (
@@ -30,12 +28,6 @@ class WorkspaceLoginView(LoginView):
         if is_collector(self.request.user):
             return reverse("collector-workspace")
         return super().get_default_redirect_url()
-
-    def form_valid(self, form):
-        response = super().form_valid(form)
-        if is_collector(self.request.user):
-            self.request.session.set_expiry(COLLECTOR_TIMEOUT)
-        return response
 
 
 @never_cache

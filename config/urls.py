@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.views import PasswordChangeDoneView, PasswordChangeView
 from django.urls import include, path
 
+from accounts.inactivity import session_idle
 from accounts.collector_login import WorkspaceLoginView, collector_session
 from core.reports import reports
 from core.views import dashboard
@@ -15,6 +16,7 @@ urlpatterns = [
     path(f"{mode}/", centre, {"mode": mode}, name=mode)
     for mode in ("collections", "calendar", "arrears")
 ] + [
+    path("accounts/session/", session_idle, name="session-idle"),
     path("healthz/", health.live, name="health-live"),
     path("readyz/", health.ready, name="health-ready"),
     path("manifest.webmanifest", pwa.manifest, name="pwa-manifest"),

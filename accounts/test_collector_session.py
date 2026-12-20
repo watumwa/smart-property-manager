@@ -15,7 +15,7 @@ class CollectorSessionTests(TestCase):
         workspace = reverse("collector-workspace")
         response = self.client.post(reverse("login"), self.credentials)
         self.assertRedirects(response, workspace, fetch_redirect_response=False)
-        self.assertEqual(self.client.session.get_expiry_age(), 1800)
+        self.assertEqual(self.client.session.get_expiry_age(), 600)
         response = self.client.get(workspace)
         self.assertContains(response, "Record cash")
         self.assertIn("no-store", response["Cache-Control"])

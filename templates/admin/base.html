@@ -1,0 +1,5 @@
+{% extends "admin/base.html" %}
+{% block base %}
+  {{ block.super }}
+  {% include "accounts/inactivity.html" %}
+{% endblock %}

@@ -1,0 +1,111 @@
+{% if request.user.is_authenticated and request.idle_seconds %}
+<dialog id="idle-warning" aria-labelledby="idle-heading" aria-describedby="idle-message">
+  <h2 id="idle-heading">Still working?</h2>
+  <p id="idle-message"></p>
+  <button type="button" id="idle-renew">Stay signed in</button>
+</dialog>
+<style>
+#idle-warning{margin:auto;padding:24px;width:min(380px,90vw);border:0;border-radius:18px;background:white;color:#102d50;box-shadow:0 20px 70px #061f4033;font:16px/1.5 system-ui}
+#idle-warning::backdrop{background:rgba(7,24,46,.68);backdrop-filter:blur(6px)}
+#idle-warning h2{margin:0;font:700 22px/1.3 system-ui;color:#102d50}
+#idle-message{margin:12px 0 20px;color:#435872;font-variant-numeric:tabular-nums}
+#idle-renew{width:100%;padding:13px;background:#12375f;color:white;border:none;border-radius:10px;cursor:pointer;font-weight:600}
+#idle-renew:disabled{opacity:.65}
+@media print{#idle-warning{display:none}}
+</style>
+<script>
+(() => {
+  const dialog = document.getElementById('idle-warning');
+  const message = document.getElementById('idle-message');
+  const button = document.getElementById('idle-renew');
+  const owner = '{{ request.user.pk }}';
+  const endpoint = "{% url 'session-idle' %}";
+  const login = "{% url 'login' %}?expired=1";
+  let deadline = Date.now() + Number('{{ request.idle_seconds }}') * 1000;
+  let lastCheck = Date.now(), lastSent = 0, pending = false, ended = false;
+  let activity = 0, sentActivity = 0, failed = false;
+
+  function expire() {
+    ended = true;
+    document.documentElement.setAttribute('data-session-ended', '');
+    document.body.hidden = true;
+    location.replace(login);
+  }
+
+  async function check(renew = false) {
+    if (pending || ended || !navigator.onLine) return;
+    pending = true;
+    const start = Date.now();
+    const observed = activity;
+    lastCheck = start;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const options = {credentials:'same-origin', cache:'no-store', redirect:'manual', signal:controller.signal};
+      if (renew) {
+        options.method = 'POST';
+        options.body = new URLSearchParams({user:owner, csrfmiddlewaretoken:'{{ csrf_token }}'});
+      }
+      const response = await fetch(endpoint, options);
+      if ([401,403].includes(response.status) || response.type === 'opaqueredirect') return expire();
+      if (!response.ok) throw Error();
+      const state = await response.json();
+      if (state.user !== owner || !state.remaining) return expire();
+      deadline = start + state.remaining * 1000;
+      if (renew) {
+        sentActivity = observed;
+        lastSent = start;
+      }
+      failed = false;
+      if (deadline - Date.now() > 120000 && dialog.open) dialog.close();
+    } catch {
+      failed = true;
+    } finally {
+      clearTimeout(timer);
+      pending = false;
+      button.disabled = false;
+    }
+  }
+
+  function tick() {
+    if (ended) return;
+    const now = Date.now();
+    const left = Math.ceil((deadline - now) / 1000);
+    if (left <= 120) {
+      if (!dialog.open) dialog.showModal();
+      if (left <= 0) {
+        button.disabled = true;
+        message.textContent = 'Session locked. Reconnect to check your sign-in. Saved offline collections stay on this device.';
+        if (now - lastCheck >= 3000) check();
+        return;
+      }
+      const time = Math.floor(left / 60) + ':' + String(left % 60).padStart(2,'0');
+      message.textContent = (failed || !navigator.onLine ? 'Reconnect to stay signed in. ' : '') +
+        'Your session expires in ' + time + '. Save any unfinished work.';
+    }
+    if (document.hidden) return;
+    if (!dialog.open && activity > sentActivity && now - lastSent >= 15000) check(true);
+    else if (now - lastCheck >= 60000) check();
+  }
+
+  dialog.addEventListener('cancel', event => event.preventDefault());
+  button.addEventListener('click', () => {
+    if (!navigator.onLine || pending || Date.now() >= deadline) return;
+    button.disabled = true;
+    check(true);
+  });
+  for (const event of ['keydown', 'pointerdown', 'input', 'wheel', 'touchmove']) {
+    document.addEventListener(event, e => {
+      if (e.isTrusted && !dialog.open && !document.hidden && Date.now() < deadline) activity = Date.now();
+    }, {passive:true});
+  }
+  function resume() {
+    if (!document.hidden) { check(); tick(); }
+  }
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('online', resume);
+  window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
+  setInterval(tick, 1000);
+})();
+</script>
+{% endif %}

@@ -5,7 +5,7 @@ from django.http import JsonResponse
 from django.urls import reverse
 from django.utils.cache import add_never_cache_headers
 
-from .collector_login import COLLECTOR_TIMEOUT, is_collector
+from .collector_login import is_collector
 
 
 class CollectorBoundary:
@@ -38,11 +38,9 @@ class CollectorBoundary:
         if not user.staff_profile.is_active or not user.is_active:
             logout(request)
             raise PermissionDenied
-        if name == "collector-session":
+        if name in {"collector-session", "session-idle"}:
             return None
         if name in self.allowed:
-            if not name.startswith("pwa-"):
-                request.session.set_expiry(COLLECTOR_TIMEOUT)
             return None
         if request.method in ("GET", "HEAD"):
             return redirect("collector-workspace")

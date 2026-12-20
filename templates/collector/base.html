@@ -111,30 +111,6 @@ addEventListener('pageshow', (event) => {
   if (event.persisted && navigator.onLine) location.reload();
 });
 </script>
-<script>
-(() => {
-  // Checking a background tab must never keep it signed in.
-  let checking = false;
-  async function checkSession() {
-    if (checking || document.hidden || !navigator.onLine) return;
-    checking = true;
-    try {
-      const response = await fetch("{% url 'collector-session' %}", {
-        cache: 'no-store', redirect: 'manual', credentials: 'same-origin'
-      });
-      const ended = [401, 403].includes(response.status) || response.type === 'opaqueredirect';
-      if (ended || (response.ok && (await response.json()).collector !== '{{ request.user.pk }}')) {
-        location.replace("{% url 'login' %}?expired=1");
-      }
-    } catch {
-      // Leave the device queue available during a network interruption.
-    } finally {
-      checking = false;
-    }
-  }
-  document.addEventListener('visibilitychange', checkSession);
-  setInterval(checkSession, 60000);
-})();
-</script>
+{% include 'accounts/inactivity.html' %}
 </body>
 </html>

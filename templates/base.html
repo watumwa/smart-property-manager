@@ -166,5 +166,6 @@
 {% if not request.collector %}{% include 'core/navigation_search.html' %}{% endif %}
 {% include 'core/pwa_script.html' %}
 {% block extra_js %}{% endblock %}
+{% include 'accounts/inactivity.html' %}
 </body>
 </html>
