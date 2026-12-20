@@ -197,3 +197,27 @@ class ManagementFee(TimeStampedModel):
 
     class Meta:
         unique_together = ("property", "billing_month")
+
+
+class CollectionCase(TimeStampedModel):
+    """One follow-up per bill. The allocation ledger remains authoritative."""
+    charge = models.OneToOneField(RentCharge, on_delete=models.PROTECT, related_name="followup")
+    collector = models.ForeignKey("auth.User", null=True, on_delete=models.PROTECT)
+    deadline = models.DateField()
+    outcome = models.CharField(max_length=16, blank=True)
+    revisit = models.DateField(null=True)
+    escalated = models.BooleanField(default=False)
+    disputed = models.BooleanField(default=False)
+    closed = models.BooleanField(default=False, db_index=True)
+
+
+class CollectionEvent(TimeStampedModel):
+    case = models.ForeignKey(CollectionCase, related_name="events", on_delete=models.PROTECT)
+    actor = models.ForeignKey("auth.User", null=True, on_delete=models.PROTECT)
+    action = models.CharField(max_length=60)
+    note = models.TextField(blank=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2, null=True)
+    paid_on = models.DateField(null=True)
+
+    class Meta:
+        ordering = ["-pk"]

@@ -12,12 +12,14 @@ from core import pwa, health
 from operations import views as ops
 from operations.landlords import owners
 from rent.views import centre
+from rent import accountability
 from tenants import portal
 
 urlpatterns = [
     path(f"{mode}/", centre, {"mode": mode}, name=mode)
     for mode in ("collections", "calendar", "arrears")
 ] + [
+    path("follow-up/", accountability.centre, name="accountability"),
     path("inbox/reminders/", reminders, name="notification-reminders"),
     path("accounts/session/", session_idle, name="session-idle"),
     path("healthz/", health.live, name="health-live"),

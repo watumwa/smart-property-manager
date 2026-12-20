@@ -44,6 +44,10 @@
     <p>{{ row.message }}</p>
     <div class="alert-line"><a href="/portal/">My rental</a>
     {% if not row.read_at %}<form method="post" data-read-token="{{ row.ack_token }}">{% csrf_token %}<button name="note" value="{{ row.pk }}">Mark as read</button></form>{% endif %}</div>
+  {% elif key == "disputes" or key == "escalations" or key == "followup" %}
+    <h2>{% if row.disputed %}Payment dispute{% elif row.escalated %}Escalated rent{% else %}Collection follow-up{% endif %} · {{ row.charge.tenancy }}</h2>
+    <p>Due {{ row.charge.due_date }} · UGX {{ row.remaining|report_value }} outstanding</p>
+    <a class="act" href="/follow-up/?case={{ row.pk }}">Review case</a>
   {% elif key == "cash" or key == "variance" %}
     <small>{{ row.created_at|date:"d M Y · H:i" }} · {{ row.collector }}</small>
     <h2>Handover #{{ row.pk }} · {% if key == "variance" %}Difference UGX {{ row.discrepancy|report_value }}{% else %}Awaiting confirmation{% endif %}</h2>

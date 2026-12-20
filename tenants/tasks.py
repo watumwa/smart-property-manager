@@ -57,7 +57,9 @@ def dispatch(pk, today):
     ):
         from .notices import reminder_events
 
-        if any(reminder_events(lease, today)):
+        events = list(reminder_events(lease, today))
+        if events:
+            overdue = any("Already paid?" in message for _, message in events)
             item.status = "UNKNOWN"
             try:
                 result = twilio(
@@ -65,7 +67,8 @@ def dispatch(pk, today):
                         {
                             "From": settings.TWILIO_FROM,
                             "To": item.phone,
-                            "Body": "Rent reminder. Please check your rental portal for payment dates and your latest statement. You can turn off SMS in the portal.",
+                            "Body": "Rent still shows overdue. Already paid? Report the payment in your portal or contact management. Check before paying again. Opt out in portal."
+                            if overdue else "Rent reminder. Please check your rental portal for payment dates and your latest statement. You can turn off SMS in the portal.",
                         }
                     )
                 )

@@ -1,0 +1,3 @@
+{% csrf_token %}
+<input type="hidden" name="case" value="{{ item.pk }}">
+<input type="hidden" name="version" value="{{ item.updated_at.isoformat }}">

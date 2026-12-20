@@ -36,7 +36,9 @@ def reminder_events(lease, today):
             text = "Grace ends today" if days == 0 else "Rent is overdue"
             yield (
                 f"late-{bill.pk}-{today}",
-                f"{text} for {bill.due_date:%d %b %Y}. Check your statement for outstanding charges.",
+                f"{text} for {bill.due_date:%d %b %Y}. Outstanding rent UGX {bill.balance:,.0f}. "
+                + ("Already paid? Report a missing payment in the portal or contact management."
+                   if days else "Check your statement before paying."),
             )
 
 

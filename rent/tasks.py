@@ -15,5 +15,8 @@ def assess_current_late_fees():
     from tenants.notices import reminders
 
     count = len(assess_late_fees())
+    from .accountability import refresh
+
+    refresh()
     reminders()
     return count

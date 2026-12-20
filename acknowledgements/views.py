@@ -19,6 +19,9 @@ INTERVAL = 300
 LIMIT = 12
 LEVELS = ("Critical", "Important", "Normal", "Informational")
 DEFAULTS = {
+    "disputes": 0,
+    "escalations": 1,
+    "followup": 1,
     "variance": 0,
     "mobile": 1,
     "cash": 1,
@@ -75,6 +78,8 @@ def token(key, row):
 def description(key, row):
     if key == "new":
         return row.message
+    if key in {"disputes", "escalations", "followup"}:
+        return f"{row.charge.tenancy} · Rent due {row.charge.due_date} · UGX {row.remaining:,.0f} outstanding. Check payment evidence."
     if key == "variance":
         return f"Handover #{row.pk} · {row.collector} · Expected UGX {row.expected:,.2f}, counted UGX {row.counted:,.2f}. Difference UGX {row.discrepancy:,.2f}."
     if key == "cash":

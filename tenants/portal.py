@@ -56,6 +56,7 @@ class PortalBoundary:
             "tenancy-statement",
             "mobile-start",
             "portal-sms",
+            "accountability",
         }:
             raise PermissionDenied
 

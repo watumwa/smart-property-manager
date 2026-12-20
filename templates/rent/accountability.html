@@ -1,0 +1,77 @@
+{% extends request.collector|yesno:"collector/base.html,base.html,base.html" %}
+{% load rental %}
+{% block title %}Collection follow-up{% endblock %}
+{% block content %}
+<style>
+.follow{max-width:960px;margin:auto;overflow-wrap:anywhere}
+.follow article,.follow details.tally{padding:18px;margin:14px 0;background:white;border:1px solid #dae3e5;border-radius:14px}
+.follow h2{font-size:1.1rem;margin:0 0 8px}.follow p{margin:7px 0 12px}
+.follow .rowline{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.follow .flag{font-size:.85rem;font-weight:600;padding:6px 10px;border-radius:9px;background:#fff2dd;color:#804800}
+.follow .danger{color:#902338;background:#ffebed}.follow summary{cursor:pointer;font-weight:600}
+.follow form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
+.follow label{flex:1 1 160px;font-size:.9rem;min-width:0}
+.follow input,.follow select,.follow textarea{display:block;background:white;color:#22394a;border:1px solid #becbd2;border-radius:8px;padding:9px;width:100%;font-size:16px;min-height:44px}
+.follow button,.follow a{display:inline-block;padding:10px 14px;border:1px solid #dae3e5;border-radius:9px;text-decoration:none;font-size:.93rem;font-weight:600}
+.follow button{background:var(--spm-primary,#123853);color:white;width:auto}
+.follow .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;border-top:1px solid #e1e8ec;padding:12px 0}
+.follow .stats strong{display:block}.follow .full{flex-basis:100%}
+</style>
+<div class="follow">
+<h1 class="spm-page-title">{% if request.portal %}Report a missing payment{% else %}Collection follow-up{% endif %}</h1>
+<p>Rent past its grace period. Amounts exclude fees and security deposits. Check pending payments before paying or collecting again.</p>
+{% if manager %}
+<details class="tally" open><summary>Open cases by collector · UGX</summary>
+<p>All open bills, grouped by current assignment. Verified allocations include all payment methods. Outstanding rent does not establish that a collector holds cash.</p>
+{% for group in summary %}<div class="stats"><b>{{ group.collector__username|default:"Unassigned" }}</b><span>Billed<strong>{{ group.expected|report_value }}</strong></span><span>Verified<strong>{{ group.recorded|report_value }}</strong></span><span>Outstanding<strong>{{ group.outstanding|report_value }}</strong></span></div>{% empty %}No open cases.{% endfor %}
+</details>
+{% endif %}
+{% if not request.portal %}<nav aria-label="Follow-up filters"><a href="?">All cases</a> <a href="?show=missing">Needs outcome</a> <a href="?show=urgent">Escalated</a> <a href="?show=due">Follow-up due</a></nav>{% endif %}
+{% for item in page %}
+<article>
+<div class="rowline"><h2>{{ item.lease }}</h2><strong>UGX {{ item.remaining|report_value }} outstanding</strong></div>
+<p>Due {{ item.charge.due_date|date:"j M Y" }} · Grace ended {{ item.deadline|date:"j M Y" }}</p>
+{% if item.credited %}<p>Verified rent applied to this bill · UGX {{ item.credited|report_value }}</p>{% endif %}
+{% if item.pending %}<p class="flag">A payment on this agreement awaits verification. Check the receipt before collecting again.</p>{% endif %}
+{% if item.disputed %}<p class="flag danger">Payment under management review. Contact management before further collection.</p>{% elif item.escalated and not request.portal %}<p class="flag">Escalated for management review</p>{% endif %}
+{% if request.portal %}
+{% if not item.disputed %}
+<p>Report a payment once. Management will investigate. A report does not change your bill or suspend fees.</p>
+<form method="post">{% include "rent/case_fields.html" %}
+<label>Amount paid (UGX)<input name="amount" type="number" min="1" step=".01" required></label>
+<label>Date paid<input name="paid_on" type="date" max="{{ today|date:'Y-m-d' }}" required></label>
+<label class="full">Who received it, payment method and reference if available<textarea name="note" maxlength="500" required></textarea></label>
+<button name="action" value="report">I have paid · send report</button></form>
+{% endif %}
+{% else %}
+<p>{{ item.collector|default:"Unassigned" }} · {% if item.outcome %}{{ item.label }}{% else %}Awaiting outcome{% endif %}{% if item.revisit %} · {% if item.overdue %}Follow-up due{% else %}Next contact{% endif %} {{ item.revisit }}{% endif %}</p>
+{% if manager %}
+<a href="{% url 'tenancy-statement' item.lease.pk %}">Check statement</a>
+<form method="post">{% include "rent/case_fields.html" %}
+<label>Responsible collector<select required name="collector"><option value="">Select collector</option>{% for person in item.options %}<option value="{{ person.pk }}" {% if item.collector_id == person.pk %}selected{% endif %}>{{ person }}</option>{% endfor %}</select></label>
+<button name="action" value="assign">Assign</button></form>
+{% if not item.options %}<p>Assign an active collector to this property in administration.</p>{% endif %}
+{% if item.disputed %}
+<form method="post">{% include "rent/case_fields.html" %}
+<label class="full">Investigation result and receipt or evidence reference<textarea name="note" maxlength="500" required></textarea></label>
+<button name="action" value="resolve">Finish investigation</button></form>
+<p>Record and verify money separately. Any unpaid rent stays open.</p>
+{% endif %}
+{% elif not item.disputed %}
+{% if not item.pending %}<a href="{% url 'collector-workspace' %}?lease={{ item.lease.pk }}#collector-cash-form">Record full or partial cash payment</a>{% endif %}
+<form method="post">{% include "rent/case_fields.html" %}
+<label>Outcome<select required name="action"><option value="">Choose outcome</option>{% for key,title in outcomes.items %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select></label>
+<label>Promise or return date<input type="date" name="revisit" min="{{ tomorrow|date:'Y-m-d' }}"></label>
+<label class="full">Explanation<textarea name="note" required maxlength="500"></textarea></label>
+<button>Save outcome</button></form>
+{% endif %}
+<details {% if item.disputed %}open{% endif %}><summary>Activity history</summary>
+{% for event in item.history %}<p><strong>{{ event.action }}</strong> · {{ event.actor|default:"System" }} · {{ event.created_at|date:"j M Y H:i" }}<br>{% if event.amount %}UGX {{ event.amount|report_value }} {% if event.paid_on %}paid on {{ event.paid_on }}{% endif %} · {% endif %}{{ event.note }}</p>{% empty %}<p>No entries yet.</p>{% endfor %}
+</details>
+{% endif %}
+</article>
+{% empty %}<p>No matching cases. If you have paid and your receipt is missing, contact management with the date, amount and reference.</p>{% endfor %}
+{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+</div>
+{% endblock %}

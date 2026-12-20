@@ -1,6 +1,7 @@
 {% extends "collector/base.html" %}
 {% block content %}
 <div class="line"><h1>Cash collection</h1><small>{% now "D, d M Y" %}</small></div>
+<p><a class="tag" href="/follow-up/">Overdue rent follow-up ›</a></p>
 <section class="hero">
   <div class="line"><small>Recorded today</small><a href="#receipts">{{ today_count }} receipt{{ today_count|pluralize }} ›</a></div>
   <strong class="total">UGX {{ today_total|floatformat:"-2g" }}</strong>
@@ -58,7 +59,11 @@
     select.value = '';
   }
   search.addEventListener('input', filter);
-  if (!select.value) filter();
+  if (!select.value) {
+    filter();
+    const lease = new URLSearchParams(location.search).get('lease');
+    if (lease && choices.some(option => option.value === lease)) select.value = lease;
+  }
   const network = document.getElementById('network');
   function connection() {
     network.textContent = navigator.onLine ? 'Online' : 'Offline';

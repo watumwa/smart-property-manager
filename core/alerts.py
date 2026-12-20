@@ -29,6 +29,21 @@ def sources(request, q=""):
     entries = {}
     manager = is_manager(user)
     if manager or collector:
+        from rent.accountability import scoped
+
+        cases = scoped(user)
+        search_case = Q(charge__tenancy__tenant__full_name__icontains=q) | Q(
+            charge__tenancy__unit__unit_number__icontains=q
+        )
+        if manager:
+            entries["disputes"] = ("Payment disputes", cases.filter(disputed=True), search_case)
+            entries["escalations"] = (
+                "Escalated rent", cases.filter(disputed=False, escalated=True), search_case
+            )
+            cases = cases.filter(escalated=False)
+        else:
+            cases = cases.filter(Q(outcome="") | Q(revisit__lte=today))
+        entries["followup"] = ("Collection follow-up", cases.filter(disputed=False), search_case)
         cash = CashHandover.objects.select_related("collector").order_by("-created_at", "-pk")
         if collector:
             cash = cash.filter(collector=user)
@@ -167,6 +182,9 @@ def next_review(request, overdue_count):
     """Suggest one scoped queue. Leave every financial decision to the user."""
     totals = counts(request)
     for key, label, explanation in (
+        ("disputes", "Payment disputes", "Investigate reported payments before collecting again."),
+        ("escalations", "Escalated rent", "Check missed promises and unresolved balances."),
+        ("followup", "Collection follow-up", "Confirm who is responsible for each overdue bill."),
         ("variance", "Cash differences", "Compare expected and counted cash before closing a handover."),
         ("mobile", "Mobile payments under review", "Check provider confirmation before requesting another payment."),
         ("cash", "Cash handovers", "Count the cash and compare it with the collector’s records."),
