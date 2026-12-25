@@ -1,0 +1,65 @@
+name: Property Manager quality checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: property_ci
+          POSTGRES_USER: property_ci
+          POSTGRES_PASSWORD: ci-disposable-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U property_ci -d property_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DB_ENGINE: postgres
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_NAME: property_ci
+      DB_USER: property_ci
+      DB_PASSWORD: ci-disposable-password
+      DB_SSLMODE: disable
+      PRODUCTION: '0'
+      DEBUG: 'False'
+      SECRET_KEY: ci-only-disposable-secret-not-for-production-98765432
+      SMS_ENABLED: '0'
+      RENT_PROVIDER: ''
+      REDIS_URL: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Django checks and migration drift
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Apply migrations to disposable database
+        run: python manage.py migrate --noinput
+      - name: Verify PostgreSQL and row-lock support
+        run: python manage.py shell -c "from django.db import connection; assert connection.vendor == 'postgresql' and connection.features.has_select_for_update"
+      - name: Full Django regression suite
+        run: python manage.py test --verbosity 2
+      - name: Build static files
+        env:
+          BUILD_STATIC_MANIFEST: '1'
+        run: python manage.py collectstatic --noinput
