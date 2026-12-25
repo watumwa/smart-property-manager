@@ -1,6 +1,42 @@
 # Smart Property Manager (SPM)
 
-Django foundation for managing one landlord's portfolio of up to 10 properties and 10–30 units. Local development uses SQLite; production can use PostgreSQL. Currency: UGX. Bank workflow: Equity Bank Uganda statement import/reconciliation initially; direct API integration is a later bank-approved phase.
+A Django-based property and rental operations application for managing properties, tenancies, rent, collections and landlord reporting. The original target is one landlord's portfolio of up to 10 properties and 10–30 units. Currency: UGX.
+
+## Project overview
+
+| Area | Capabilities |
+| --- | --- |
+| Property management | Properties, units, tenants, lease dates, move-in and exit controls |
+| Rent management | Monthly billing, policy-based late fees, advance credit and tenancy statements |
+| Collection and finance | Cash verification, bank statement import, deposit balances, expenses and landlord accounts |
+| Daily operations | Staff property assignments, collection follow-up, utilities and maintenance requests |
+| Resident portal | Account-specific access, statements, verified receipts and maintenance enquiries |
+| Reporting | Portfolio dashboards, financial reports and PDF/Excel exports |
+
+## Architecture and developer entry points
+
+| Directory | Responsibility |
+| --- | --- |
+| [accounts](accounts/) | Authentication and role boundaries |
+| [properties](properties/), [tenants](tenants/), [movein](movein/) | Property, tenancy and move-in workflows |
+| [rent](rent/), [payments](payments/) | Billing, penalties, collections and allocations |
+| [operations](operations/) | Operational requests, approvals and scheduled tasks |
+| [templates](templates/) | Django-rendered interfaces |
+| [deploy](deploy/) | Container hosting, migration and scheduler entry points |
+
+The stack uses Django, SQLite for local development, PostgreSQL for hosted installations and Celery/Redis for background jobs. Bank statement import is the initial bank workflow; direct API integration remains a separate bank-approved phase.
+
+## Quick links
+
+- [Local setup](#2-local-setup-windows-powershell)
+- [Upgrade and data safety](#upgrading-an-existing-installation)
+- [Portal, approvals and daily use](#portal-approvals-and-daily-use)
+- [Cash and bank collection](#4-cash-and-bank-collection)
+- [Financial reports and exports](#financial-dashboard-and-exports)
+- [Northflank deployment guide](deploy/NORTHFLANK.md)
+
+For a new isolated local environment, use the commands in **Local setup**. For existing data, first follow **Upgrading an existing installation**. The operational guide below documents financial and deployment boundaries; do not bypass its backup, PostgreSQL, authorization and provider acceptance requirements.
+
 
 ## Included in this foundation
 - Manager/staff profile model and Django authentication.
